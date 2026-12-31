@@ -1,0 +1,468 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Passie · KnowAll AI</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --lime: #9dff0a;
+        --base: #020617;
+        --text: #f8fafc;
+        --muted: #a9bacf;
+        --card: #0f172a;
+        --line: #293750;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background:
+          radial-gradient(ellipse at 50% -35%, #20324b 0, transparent 60%),
+          var(--base);
+        color: var(--text);
+        min-height: 100svh;
+        font:
+          15px/1.45 Inter,
+          system-ui,
+          sans-serif;
+      }
+      main {
+        max-width: 454px;
+        margin: auto;
+        padding: 20px 21px 22px;
+      }
+      header,
+      .row,
+      button,
+      .head,
+      .stamp {
+        display: flex;
+        align-items: center;
+      }
+      header,
+      .row {
+        justify-content: space-between;
+      }
+      header {
+        padding-bottom: 17px;
+        border-bottom: 1px solid var(--line);
+      }
+      .logo {
+        font-size: 19px;
+        font-weight: 800;
+        letter-spacing: -0.8px;
+        gap: 9px;
+      }
+      .logo span {
+        color: var(--lime);
+      }
+      svg {
+        width: 20px;
+        height: 20px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.8;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        flex-shrink: 0;
+      }
+      .logo svg {
+        color: var(--lime);
+        width: 30px;
+        height: 30px;
+      }
+      .demo,
+      small {
+        font:
+          600 11px/1.4 "JetBrains Mono",
+          monospace;
+        letter-spacing: 1px;
+        text-transform: uppercase;
+      }
+      .demo {
+        border: 1px solid #475569;
+        padding: 4px 8px;
+        color: #cbd5e1;
+        border-radius: 6px;
+      }
+      .stamp {
+        margin-top: 26px;
+        color: var(--lime);
+        gap: 8px;
+      }
+      .stamp svg {
+        width: 16px;
+        height: 16px;
+      }
+      h1 {
+        font-size: 31px;
+        line-height: 1.14;
+        letter-spacing: -1.25px;
+        margin: 10px 0 11px;
+      }
+      p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 15px;
+      }
+      b {
+        color: var(--text);
+      }
+      .box {
+        padding: 0 17px;
+        background: var(--card);
+        border-radius: 16px;
+        border: 1px solid var(--line);
+        margin: 20px 0;
+      }
+      .head {
+        gap: 12px;
+      }
+      .device {
+        padding: 15px 0;
+        border-bottom: 1px solid var(--line);
+      }
+      .device svg {
+        background: #172033;
+        box-sizing: content-box;
+        padding: 10px;
+        border-radius: 12px;
+        color: #e2e8f0;
+        border: 1px solid var(--line);
+      }
+      .device b {
+        display: block;
+        font-size: 16px;
+        font-weight: 650;
+      }
+      .device p {
+        font-size: 13px;
+        margin-top: 1px;
+      }
+      .row {
+        gap: 9px;
+        margin: 13px 0;
+        color: var(--muted);
+        font-size: 14px;
+      }
+      .row b {
+        font-weight: 550;
+        text-align: right;
+        overflow-wrap: anywhere;
+        max-width: 65%;
+      }
+      .row .green {
+        color: var(--lime);
+      }
+      .small {
+        font:
+          13px/1.4 "JetBrains Mono",
+          monospace;
+      }
+      fieldset {
+        border: 0;
+        margin: 0;
+        padding: 0;
+      }
+      legend {
+        padding: 0;
+        margin-bottom: 10px;
+        font-weight: 600;
+      }
+      .segments {
+        display: flex;
+        gap: 8px;
+      }
+      .segments label {
+        flex: 1;
+        position: relative;
+      }
+      .segments input {
+        position: absolute;
+        inset: 0;
+        opacity: 0;
+        cursor: pointer;
+        width: 100%;
+        height: 100%;
+        margin: 0;
+      }
+      .segments span {
+        display: block;
+        padding: 12px;
+        text-align: center;
+        background: var(--card);
+        font-weight: 600;
+        font-size: 14px;
+        border: 1px solid #334155;
+        border-radius: 11px;
+      }
+      .segments input:checked + span {
+        color: var(--lime);
+        border-color: var(--lime);
+        background: #172716;
+      }
+      .segments input:focus-visible + span,
+      button:focus-visible {
+        outline: 3px solid #60a5fa;
+        outline-offset: 3px;
+      }
+      .explain {
+        display: flex;
+        align-items: flex-start;
+        gap: 9px;
+        margin: 16px 0 21px;
+        color: var(--muted);
+        font-size: 13px;
+        line-height: 1.5;
+      }
+      .explain svg {
+        width: 16px;
+        margin-top: 1px;
+      }
+      button {
+        justify-content: center;
+        gap: 9px;
+        font: inherit;
+        font-weight: 650;
+        width: 100%;
+        border: 0;
+        border-radius: 12px;
+        background: var(--lime);
+        color: #081107;
+        cursor: pointer;
+        min-height: 52px;
+      }
+      button:hover {
+        filter: brightness(1.08);
+      }
+      button.alt {
+        margin-top: 8px;
+        background: transparent;
+        color: #cbd5e1;
+        min-height: 44px;
+      }
+      button.revoke {
+        color: #fda4af;
+      }
+      footer {
+        color: #94a3b8;
+        text-align: center;
+        font-size: 12px;
+        margin: 10px 0;
+      }
+      .ticket {
+        margin: 22px 0 15px;
+        text-align: center;
+        background: #0a1820;
+        border: 1px solid #365640;
+        padding: 24px 0;
+        border-radius: 14px;
+      }
+      .ticket strong {
+        display: block;
+        font:
+          600 25px/1.5 "JetBrains Mono",
+          monospace;
+        letter-spacing: 3px;
+        color: var(--lime);
+        margin: 5px 0;
+      }
+      .ticket p {
+        font-size: 13px;
+      }
+      #notice {
+        text-align: center;
+        font-size: 13px;
+        margin-top: 8px;
+      }
+      [hidden] {
+        display: none !important;
+      }
+
+      #qr {
+        display: block;
+        width: min(100%, 310px) !important;
+        height: auto !important;
+        background: white;
+        border-radius: 14px;
+        margin: 18px auto;
+      }
+      #launch {
+        display: block;
+        color: var(--lime);
+        text-align: center;
+        margin: 15px 0;
+        padding: 5px;
+        font-weight: bold;
+      }
+      #handoff {
+        width: 100%;
+        resize: none;
+        padding: 12px;
+        font-size: 14px;
+        border: 1px solid var(--line);
+        background: var(--card);
+        border-radius: 12px;
+        display: block;
+        margin: 13px 0;
+        color: var(--muted);
+      }
+      #status,
+      #notice {
+        color: var(--lime);
+        font-size: 14px;
+        text-align: center;
+        margin-top: 10px;
+      }
+    </style>
+  </head>
+  <body>
+    <svg
+      width="0"
+      height="0"
+      style="position: absolute; visibility: hidden"
+      aria-hidden="true"
+    >
+      <defs>
+        <symbol id="shield" viewBox="0 0 24 24">
+          <path
+            d="M12 2 3.5 5.5v6Q4 18 12 22q8-4 8.5-10.5v-6zM8.5 12l2.5 2.5 5-5"
+          />
+        </symbol>
+        <symbol id="copy" viewBox="0 0 24 24">
+          <rect x="8" y="8" width="13" height="13" rx="2" />
+          <path d="M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h1" />
+        </symbol>
+      </defs>
+    </svg>
+    <main>
+      <header>
+        <div class="logo head">
+          <svg viewBox="0 0 32 32" aria-hidden="true">
+            <rect x="2" y="2" width="28" height="28" rx="8" />
+            <path stroke-width="2.8" d="M10 9v14m12-14-9 8m2-1 7 7" />
+          </svg>
+          <div>KnowAll<span>.ai</span></div>
+        </div>
+        <span class="demo">Demo</span>
+      </header>
+      <section id="start">
+        <div class="stamp">
+          <svg><use href="#shield" /></svg
+          ><small>Passie · Desktop request</small>
+        </div>
+        <h1>Approve on your phone</h1>
+        <p>
+          Scan this code or open the same request with a <b>passie:</b> link.
+          The demo simulates both devices in this tab.
+        </p>
+        <canvas id="qr" aria-label="Example Passie request QR code"></canvas>
+        <div class="row">Request code<b class="code small"></b></div>
+        <a id="launch">Open in Passie ↗</a>
+        <button id="simulate" disabled>Simulate phone scan</button>
+        <p id="status" role="status"></p>
+      </section>
+      <section id="request" hidden>
+        <div class="stamp">
+          <svg><use href="#shield" /></svg><small>Passie · Agent access</small>
+        </div>
+        <h1>Allow Codex access?</h1>
+        <p>
+          Codex wants to check the <b>Example Shop</b> order processor’s signer
+          settings before deployment.
+        </p>
+        <div class="box">
+          <div class="head device">
+            <svg viewBox="0 0 24 24">
+              <rect x="3" y="4" width="18" height="13" rx="2" />
+              <path d="M8 21h8m-4-4v4" />
+            </svg>
+            <div>
+              <b>Office workstation</b>
+              <p>Paired device · Codex</p>
+            </div>
+          </div>
+          <div class="row">Vault<b>Proton Pass · Example Shop</b></div>
+          <div class="row">Item<b>Order processor signer</b></div>
+          <div class="row">Permission<b class="green">Read one item</b></div>
+          <div class="row">
+            Match in chat<b class="small"><span class="code"></span></b>
+          </div>
+        </div>
+        <div class="row">Requested duration<b>1 hour</b></div>
+        <div class="explain">
+          <svg><use href="#shield" /></svg
+          ><span
+            >Check the device and request code. The reply must be used within
+            five minutes of the request. Only grant access to a device you
+            trust.</span
+          >
+        </div>
+        <button id="approve">
+          <svg><use href="#shield" /></svg
+          ><span id="label">Approve for 1 hour</span>
+        </button>
+        <button class="alt" id="deny">Deny request</button>
+      </section>
+      <section id="active" hidden>
+        <div class="stamp">
+          <svg><use href="#shield" /></svg><small>Passie · Agent access</small>
+        </div>
+        <h1>Access approved</h1>
+        <p>
+          Passie signed your decision and encrypted a fictional token for the
+          requesting workstation.
+        </p>
+        <div class="ticket">
+          <small>One-time reply</small><strong class="code"></strong>
+          <p>Example Shop · Read one item</p>
+        </div>
+        <button id="copyButton">
+          <svg><use href="#copy" /></svg>Copy encrypted reply
+        </button>
+        <p id="notice" role="status"></p>
+        <div class="explain">
+          In a live app, paste the encrypted reply into your original chat. Here
+          you can simulate the receiving workstation.
+        </div>
+        <label for="handoff">Workstation simulator</label>
+        <textarea
+          id="handoff"
+          spellcheck="false"
+          rows="3"
+          placeholder="Paste only the demo reply"
+          maxlength="4096"
+        ></textarea>
+        <button id="verify">Verify reply</button>
+        <button class="alt" id="transfer">Simulate paste</button>
+        <button class="alt revoke" id="revoke">Cancel request</button>
+      </section>
+      <section id="closed" hidden>
+        <div class="stamp"><small>Passie · Agent access</small></div>
+        <h1 id="result"></h1>
+        <p id="description"></p>
+        <br /><button id="again">Restart demo</button>
+      </section>
+      <footer>Interactive preview · No connection to Proton</footer>
+    </main>
+    <script>
+      (()=>{var Po=Object.create;var Nr=Object.defineProperty;var Ko=Object.getOwnPropertyDescriptor;var Jo=Object.getOwnPropertyNames;var Ro=Object.getPrototypeOf,Bo=Object.prototype.hasOwnProperty;var E=(t,e)=>()=>(e||t((e={exports:{}}).exports,e),e.exports);var xo=(t,e,r,n)=>{if(e&&typeof e=="object"||typeof e=="function")for(let o of Jo(e))!Bo.call(t,o)&&o!==r&&Nr(t,o,{get:()=>e[o],enumerable:!(n=Ko(e,o))||n.enumerable});return t};var _o=(t,e,r)=>(r=t!=null?Po(Ro(t)):{},xo(e||!t||!t.__esModule?Nr(r,"default",{value:t,enumerable:!0}):r,t));var Wr=E((ca,kr)=>{kr.exports=function(){return typeof Promise=="function"&&Promise.prototype&&Promise.prototype.then}});var Z=E(ue=>{var Mt,No=[0,26,44,70,100,134,172,196,242,292,346,404,466,532,581,655,733,815,901,991,1085,1156,1258,1364,1474,1588,1706,1828,1921,2051,2185,2323,2465,2611,2761,2876,3034,3196,3362,3532,3706];ue.getSymbolSize=function(e){if(!e)throw new Error('"version" cannot be null or undefined');if(e<1||e>40)throw new Error('"version" should be in range from 1 to 40');return e*4+17};ue.getSymbolTotalCodewords=function(e){return No[e]};ue.getBCHDigit=function(t){let e=0;for(;t!==0;)e++,t>>>=1;return e};ue.setToSJISFunction=function(e){if(typeof e!="function")throw new Error('"toSJISFunc" is not a valid function.');Mt=e};ue.isKanjiModeEnabled=function(){return typeof Mt<"u"};ue.toSJIS=function(e){return Mt(e)}});var nt=E(L=>{L.L={bit:1};L.M={bit:0};L.Q={bit:3};L.H={bit:2};function ko(t){if(typeof t!="string")throw new Error("Param is not a string");switch(t.toLowerCase()){case"l":case"low":return L.L;case"m":case"medium":return L.M;case"q":case"quartile":return L.Q;case"h":case"high":return L.H;default:throw new Error("Unknown EC Level: "+t)}}L.isValid=function(e){return e&&typeof e.bit<"u"&&e.bit>=0&&e.bit<4};L.from=function(e,r){if(L.isValid(e))return e;try{return ko(e)}catch{return r}}});var Mr=E((la,Dr)=>{function Ur(){this.buffer=[],this.length=0}Ur.prototype={get:function(t){let e=Math.floor(t/8);return(this.buffer[e]>>>7-t%8&1)===1},put:function(t,e){for(let r=0;r<e;r++)this.putBit((t>>>e-r-1&1)===1)},getLengthInBits:function(){return this.length},putBit:function(t){let e=Math.floor(this.length/8);this.buffer.length<=e&&this.buffer.push(0),t&&(this.buffer[e]|=128>>>this.length%8),this.length++}};Dr.exports=Ur});var Lr=E((fa,Or)=>{function ke(t){if(!t||t<1)throw new Error("BitMatrix size must be defined and greater than 0");this.size=t,this.data=new Uint8Array(t*t),this.reservedBit=new Uint8Array(t*t)}ke.prototype.set=function(t,e,r,n){let o=t*this.size+e;this.data[o]=r,n&&(this.reservedBit[o]=!0)};ke.prototype.get=function(t,e){return this.data[t*this.size+e]};ke.prototype.xor=function(t,e,r){this.data[t*this.size+e]^=r};ke.prototype.isReserved=function(t,e){return this.reservedBit[t*this.size+e]};Or.exports=ke});var Hr=E(ot=>{var Wo=Z().getSymbolSize;ot.getRowColCoords=function(e){if(e===1)return[];let r=Math.floor(e/7)+2,n=Wo(e),o=n===145?26:Math.ceil((n-13)/(2*r-2))*2,i=[n-7];for(let a=1;a<r-1;a++)i[a]=i[a-1]-o;return i.push(6),i.reverse()};ot.getPositions=function(e){let r=[],n=ot.getRowColCoords(e),o=n.length;for(let i=0;i<o;i++)for(let a=0;a<o;a++)i===0&&a===0||i===0&&a===o-1||i===o-1&&a===0||r.push([n[i],n[a]]);return r}});var zr=E(Fr=>{var Uo=Z().getSymbolSize,qr=7;Fr.getPositions=function(e){let r=Uo(e);return[[0,0],[r-qr,0],[0,r-qr]]}});var $r=E(C=>{C.Patterns={PATTERN000:0,PATTERN001:1,PATTERN010:2,PATTERN011:3,PATTERN100:4,PATTERN101:5,PATTERN110:6,PATTERN111:7};var de={N1:3,N2:3,N3:40,N4:10};C.isValid=function(e){return e!=null&&e!==""&&!isNaN(e)&&e>=0&&e<=7};C.from=function(e){return C.isValid(e)?parseInt(e,10):void 0};C.getPenaltyN1=function(e){let r=e.size,n=0,o=0,i=0,a=null,s=null;for(let c=0;c<r;c++){o=i=0,a=s=null;for(let u=0;u<r;u++){let d=e.get(c,u);d===a?o++:(o>=5&&(n+=de.N1+(o-5)),a=d,o=1),d=e.get(u,c),d===s?i++:(i>=5&&(n+=de.N1+(i-5)),s=d,i=1)}o>=5&&(n+=de.N1+(o-5)),i>=5&&(n+=de.N1+(i-5))}return n};C.getPenaltyN2=function(e){let r=e.size,n=0;for(let o=0;o<r-1;o++)for(let i=0;i<r-1;i++){let a=e.get(o,i)+e.get(o,i+1)+e.get(o+1,i)+e.get(o+1,i+1);(a===4||a===0)&&n++}return n*de.N2};C.getPenaltyN3=function(e){let r=e.size,n=0,o=0,i=0;for(let a=0;a<r;a++){o=i=0;for(let s=0;s<r;s++)o=o<<1&2047|e.get(a,s),s>=10&&(o===1488||o===93)&&n++,i=i<<1&2047|e.get(s,a),s>=10&&(i===1488||i===93)&&n++}return n*de.N3};C.getPenaltyN4=function(e){let r=0,n=e.data.length;for(let i=0;i<n;i++)r+=e.data[i];return Math.abs(Math.ceil(r*100/n/5)-10)*de.N4};function Do(t,e,r){switch(t){case C.Patterns.PATTERN000:return(e+r)%2===0;case C.Patterns.PATTERN001:return e%2===0;case C.Patterns.PATTERN010:return r%3===0;case C.Patterns.PATTERN011:return(e+r)%3===0;case C.Patterns.PATTERN100:return(Math.floor(e/2)+Math.floor(r/3))%2===0;case C.Patterns.PATTERN101:return e*r%2+e*r%3===0;case C.Patterns.PATTERN110:return(e*r%2+e*r%3)%2===0;case C.Patterns.PATTERN111:return(e*r%3+(e+r)%2)%2===0;default:throw new Error("bad maskPattern:"+t)}}C.applyMask=function(e,r){let n=r.size;for(let o=0;o<n;o++)for(let i=0;i<n;i++)r.isReserved(i,o)||r.xor(i,o,Do(e,i,o))};C.getBestMask=function(e,r){let n=Object.keys(C.Patterns).length,o=0,i=1/0;for(let a=0;a<n;a++){r(a),C.applyMask(a,e);let s=C.getPenaltyN1(e)+C.getPenaltyN2(e)+C.getPenaltyN3(e)+C.getPenaltyN4(e);C.applyMask(a,e),s<i&&(i=s,o=a)}return o}});var Lt=E(Ot=>{var Q=nt(),it=[1,1,1,1,1,1,1,1,1,1,2,2,1,2,2,4,1,2,4,4,2,4,4,4,2,4,6,5,2,4,6,6,2,5,8,8,4,5,8,8,4,5,8,11,4,8,10,11,4,9,12,16,4,9,16,16,6,10,12,18,6,10,17,16,6,11,16,19,6,13,18,21,7,14,21,25,8,16,20,25,8,17,23,25,9,17,23,34,9,18,25,30,10,20,27,32,12,21,29,35,12,23,34,37,12,25,34,40,13,26,35,42,14,28,38,45,15,29,40,48,16,31,43,51,17,33,45,54,18,35,48,57,19,37,51,60,19,38,53,63,20,40,56,66,21,43,59,70,22,45,62,74,24,47,65,77,25,49,68,81],at=[7,10,13,17,10,16,22,28,15,26,36,44,20,36,52,64,26,48,72,88,36,64,96,112,40,72,108,130,48,88,132,156,60,110,160,192,72,130,192,224,80,150,224,264,96,176,260,308,104,198,288,352,120,216,320,384,132,240,360,432,144,280,408,480,168,308,448,532,180,338,504,588,196,364,546,650,224,416,600,700,224,442,644,750,252,476,690,816,270,504,750,900,300,560,810,960,312,588,870,1050,336,644,952,1110,360,700,1020,1200,390,728,1050,1260,420,784,1140,1350,450,812,1200,1440,480,868,1290,1530,510,924,1350,1620,540,980,1440,1710,570,1036,1530,1800,570,1064,1590,1890,600,1120,1680,1980,630,1204,1770,2100,660,1260,1860,2220,720,1316,1950,2310,750,1372,2040,2430];Ot.getBlocksCount=function(e,r){switch(r){case Q.L:return it[(e-1)*4+0];case Q.M:return it[(e-1)*4+1];case Q.Q:return it[(e-1)*4+2];case Q.H:return it[(e-1)*4+3];default:return}};Ot.getTotalCodewordsCount=function(e,r){switch(r){case Q.L:return at[(e-1)*4+0];case Q.M:return at[(e-1)*4+1];case Q.Q:return at[(e-1)*4+2];case Q.H:return at[(e-1)*4+3];default:return}}});var Vr=E(ct=>{var We=new Uint8Array(512),st=new Uint8Array(256);(function(){let e=1;for(let r=0;r<255;r++)We[r]=e,st[e]=r,e<<=1,e&256&&(e^=285);for(let r=255;r<512;r++)We[r]=We[r-255]})();ct.log=function(e){if(e<1)throw new Error("log("+e+")");return st[e]};ct.exp=function(e){return We[e]};ct.mul=function(e,r){return e===0||r===0?0:We[st[e]+st[r]]}});var jr=E(Ue=>{var Ht=Vr();Ue.mul=function(e,r){let n=new Uint8Array(e.length+r.length-1);for(let o=0;o<e.length;o++)for(let i=0;i<r.length;i++)n[o+i]^=Ht.mul(e[o],r[i]);return n};Ue.mod=function(e,r){let n=new Uint8Array(e);for(;n.length-r.length>=0;){let o=n[0];for(let a=0;a<r.length;a++)n[a]^=Ht.mul(r[a],o);let i=0;for(;i<n.length&&n[i]===0;)i++;n=n.slice(i)}return n};Ue.generateECPolynomial=function(e){let r=new Uint8Array([1]);for(let n=0;n<e;n++)r=Ue.mul(r,new Uint8Array([1,Ht.exp(n)]));return r}});var Xr=E((Ea,Yr)=>{var Gr=jr();function qt(t){this.genPoly=void 0,this.degree=t,this.degree&&this.initialize(this.degree)}qt.prototype.initialize=function(e){this.degree=e,this.genPoly=Gr.generateECPolynomial(this.degree)};qt.prototype.encode=function(e){if(!this.genPoly)throw new Error("Encoder not initialized");let r=new Uint8Array(e.length+this.degree);r.set(e);let n=Gr.mod(r,this.genPoly),o=this.degree-n.length;if(o>0){let i=new Uint8Array(this.degree);return i.set(n,o),i}return n};Yr.exports=qt});var Ft=E(Zr=>{Zr.isValid=function(e){return!isNaN(e)&&e>=1&&e<=40}});var zt=E(j=>{var Qr="[0-9]+",Mo="[A-Z $%*+\\-./:]+",De="(?:[u3000-u303F]|[u3040-u309F]|[u30A0-u30FF]|[uFF00-uFFEF]|[u4E00-u9FAF]|[u2605-u2606]|[u2190-u2195]|u203B|[u2010u2015u2018u2019u2025u2026u201Cu201Du2225u2260]|[u0391-u0451]|[u00A7u00A8u00B1u00B4u00D7u00F7])+";De=De.replace(/u/g,"\\u");var Oo="(?:(?![A-Z0-9 $%*+\\-./:]|"+De+`)(?:.|[\r
+]))+`;j.KANJI=new RegExp(De,"g");j.BYTE_KANJI=new RegExp("[^A-Z0-9 $%*+\\-./:]+","g");j.BYTE=new RegExp(Oo,"g");j.NUMERIC=new RegExp(Qr,"g");j.ALPHANUMERIC=new RegExp(Mo,"g");var Lo=new RegExp("^"+De+"$"),Ho=new RegExp("^"+Qr+"$"),qo=new RegExp("^[A-Z0-9 $%*+\\-./:]+$");j.testKanji=function(e){return Lo.test(e)};j.testNumeric=function(e){return Ho.test(e)};j.testAlphanumeric=function(e){return qo.test(e)}});var ee=E(J=>{var Fo=Ft(),$t=zt();J.NUMERIC={id:"Numeric",bit:1,ccBits:[10,12,14]};J.ALPHANUMERIC={id:"Alphanumeric",bit:2,ccBits:[9,11,13]};J.BYTE={id:"Byte",bit:4,ccBits:[8,16,16]};J.KANJI={id:"Kanji",bit:8,ccBits:[8,10,12]};J.MIXED={bit:-1};J.getCharCountIndicator=function(e,r){if(!e.ccBits)throw new Error("Invalid mode: "+e);if(!Fo.isValid(r))throw new Error("Invalid version: "+r);return r>=1&&r<10?e.ccBits[0]:r<27?e.ccBits[1]:e.ccBits[2]};J.getBestModeForData=function(e){return $t.testNumeric(e)?J.NUMERIC:$t.testAlphanumeric(e)?J.ALPHANUMERIC:$t.testKanji(e)?J.KANJI:J.BYTE};J.toString=function(e){if(e&&e.id)return e.id;throw new Error("Invalid mode")};J.isValid=function(e){return e&&e.bit&&e.ccBits};function zo(t){if(typeof t!="string")throw new Error("Param is not a string");switch(t.toLowerCase()){case"numeric":return J.NUMERIC;case"alphanumeric":return J.ALPHANUMERIC;case"kanji":return J.KANJI;case"byte":return J.BYTE;default:throw new Error("Unknown mode: "+t)}}J.from=function(e,r){if(J.isValid(e))return e;try{return zo(e)}catch{return r}}});var on=E(le=>{var ut=Z(),$o=Lt(),en=nt(),te=ee(),Vt=Ft(),rn=7973,tn=ut.getBCHDigit(rn);function Vo(t,e,r){for(let n=1;n<=40;n++)if(e<=le.getCapacity(n,r,t))return n}function nn(t,e){return te.getCharCountIndicator(t,e)+4}function jo(t,e){let r=0;return t.forEach(function(n){let o=nn(n.mode,e);r+=o+n.getBitsLength()}),r}function Go(t,e){for(let r=1;r<=40;r++)if(jo(t,r)<=le.getCapacity(r,e,te.MIXED))return r}le.from=function(e,r){return Vt.isValid(e)?parseInt(e,10):r};le.getCapacity=function(e,r,n){if(!Vt.isValid(e))throw new Error("Invalid QR Code version");typeof n>"u"&&(n=te.BYTE);let o=ut.getSymbolTotalCodewords(e),i=$o.getTotalCodewordsCount(e,r),a=(o-i)*8;if(n===te.MIXED)return a;let s=a-nn(n,e);switch(n){case te.NUMERIC:return Math.floor(s/10*3);case te.ALPHANUMERIC:return Math.floor(s/11*2);case te.KANJI:return Math.floor(s/13);case te.BYTE:default:return Math.floor(s/8)}};le.getBestVersionForData=function(e,r){let n,o=en.from(r,en.M);if(Array.isArray(e)){if(e.length>1)return Go(e,o);if(e.length===0)return 1;n=e[0]}else n=e;return Vo(n.mode,n.getLength(),o)};le.getEncodedBits=function(e){if(!Vt.isValid(e)||e<7)throw new Error("Invalid QR Code version");let r=e<<12;for(;ut.getBCHDigit(r)-tn>=0;)r^=rn<<ut.getBCHDigit(r)-tn;return e<<12|r}});var un=E(cn=>{var jt=Z(),sn=1335,Yo=21522,an=jt.getBCHDigit(sn);cn.getEncodedBits=function(e,r){let n=e.bit<<3|r,o=n<<10;for(;jt.getBCHDigit(o)-an>=0;)o^=sn<<jt.getBCHDigit(o)-an;return(n<<10|o)^Yo}});var ln=E((Ta,dn)=>{var Xo=ee();function Ae(t){this.mode=Xo.NUMERIC,this.data=t.toString()}Ae.getBitsLength=function(e){return 10*Math.floor(e/3)+(e%3?e%3*3+1:0)};Ae.prototype.getLength=function(){return this.data.length};Ae.prototype.getBitsLength=function(){return Ae.getBitsLength(this.data.length)};Ae.prototype.write=function(e){let r,n,o;for(r=0;r+3<=this.data.length;r+=3)n=this.data.substr(r,3),o=parseInt(n,10),e.put(o,10);let i=this.data.length-r;i>0&&(n=this.data.substr(r),o=parseInt(n,10),e.put(o,i*3+1))};dn.exports=Ae});var pn=E((Ia,fn)=>{var Zo=ee(),Gt=["0","1","2","3","4","5","6","7","8","9","A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","Z"," ","$","%","*","+","-",".","/",":"];function be(t){this.mode=Zo.ALPHANUMERIC,this.data=t}be.getBitsLength=function(e){return 11*Math.floor(e/2)+6*(e%2)};be.prototype.getLength=function(){return this.data.length};be.prototype.getBitsLength=function(){return be.getBitsLength(this.data.length)};be.prototype.write=function(e){let r;for(r=0;r+2<=this.data.length;r+=2){let n=Gt.indexOf(this.data[r])*45;n+=Gt.indexOf(this.data[r+1]),e.put(n,11)}this.data.length%2&&e.put(Gt.indexOf(this.data[r]),6)};fn.exports=be});var yn=E((Pa,hn)=>{var Qo=ee();function Se(t){this.mode=Qo.BYTE,typeof t=="string"?this.data=new TextEncoder().encode(t):this.data=new Uint8Array(t)}Se.getBitsLength=function(e){return e*8};Se.prototype.getLength=function(){return this.data.length};Se.prototype.getBitsLength=function(){return Se.getBitsLength(this.data.length)};Se.prototype.write=function(t){for(let e=0,r=this.data.length;e<r;e++)t.put(this.data[e],8)};hn.exports=Se});var gn=E((Ka,mn)=>{var ei=ee(),ti=Z();function Ce(t){this.mode=ei.KANJI,this.data=t}Ce.getBitsLength=function(e){return e*13};Ce.prototype.getLength=function(){return this.data.length};Ce.prototype.getBitsLength=function(){return Ce.getBitsLength(this.data.length)};Ce.prototype.write=function(t){let e;for(e=0;e<this.data.length;e++){let r=ti.toSJIS(this.data[e]);if(r>=33088&&r<=40956)r-=33088;else if(r>=57408&&r<=60351)r-=49472;else throw new Error("Invalid SJIS character: "+this.data[e]+`
+Make sure your charset is UTF-8`);r=(r>>>8&255)*192+(r&255),t.put(r,13)}};mn.exports=Ce});var wn=E((Ja,Yt)=>{"use strict";var Me={single_source_shortest_paths:function(t,e,r){var n={},o={};o[e]=0;var i=Me.PriorityQueue.make();i.push(e,0);for(var a,s,c,u,d,p,l,h,y;!i.empty();){a=i.pop(),s=a.value,u=a.cost,d=t[s]||{};for(c in d)d.hasOwnProperty(c)&&(p=d[c],l=u+p,h=o[c],y=typeof o[c]>"u",(y||h>l)&&(o[c]=l,i.push(c,l),n[c]=s))}if(typeof r<"u"&&typeof o[r]>"u"){var w=["Could not find a path from ",e," to ",r,"."].join("");throw new Error(w)}return n},extract_shortest_path_from_predecessor_list:function(t,e){for(var r=[],n=e,o;n;)r.push(n),o=t[n],n=t[n];return r.reverse(),r},find_path:function(t,e,r){var n=Me.single_source_shortest_paths(t,e,r);return Me.extract_shortest_path_from_predecessor_list(n,r)},PriorityQueue:{make:function(t){var e=Me.PriorityQueue,r={},n;t=t||{};for(n in e)e.hasOwnProperty(n)&&(r[n]=e[n]);return r.queue=[],r.sorter=t.sorter||e.default_sorter,r},default_sorter:function(t,e){return t.cost-e.cost},push:function(t,e){var r={value:t,cost:e};this.queue.push(r),this.queue.sort(this.sorter)},pop:function(){return this.queue.shift()},empty:function(){return this.queue.length===0}}};typeof Yt<"u"&&(Yt.exports=Me)});var In=E(ve=>{var g=ee(),bn=ln(),Sn=pn(),Cn=yn(),vn=gn(),Oe=zt(),dt=Z(),ri=wn();function En(t){return unescape(encodeURIComponent(t)).length}function Le(t,e,r){let n=[],o;for(;(o=t.exec(r))!==null;)n.push({data:o[0],index:o.index,mode:e,length:o[0].length});return n}function Tn(t){let e=Le(Oe.NUMERIC,g.NUMERIC,t),r=Le(Oe.ALPHANUMERIC,g.ALPHANUMERIC,t),n,o;return dt.isKanjiModeEnabled()?(n=Le(Oe.BYTE,g.BYTE,t),o=Le(Oe.KANJI,g.KANJI,t)):(n=Le(Oe.BYTE_KANJI,g.BYTE,t),o=[]),e.concat(r,n,o).sort(function(a,s){return a.index-s.index}).map(function(a){return{data:a.data,mode:a.mode,length:a.length}})}function Xt(t,e){switch(e){case g.NUMERIC:return bn.getBitsLength(t);case g.ALPHANUMERIC:return Sn.getBitsLength(t);case g.KANJI:return vn.getBitsLength(t);case g.BYTE:return Cn.getBitsLength(t)}}function ni(t){return t.reduce(function(e,r){let n=e.length-1>=0?e[e.length-1]:null;return n&&n.mode===r.mode?(e[e.length-1].data+=r.data,e):(e.push(r),e)},[])}function oi(t){let e=[];for(let r=0;r<t.length;r++){let n=t[r];switch(n.mode){case g.NUMERIC:e.push([n,{data:n.data,mode:g.ALPHANUMERIC,length:n.length},{data:n.data,mode:g.BYTE,length:n.length}]);break;case g.ALPHANUMERIC:e.push([n,{data:n.data,mode:g.BYTE,length:n.length}]);break;case g.KANJI:e.push([n,{data:n.data,mode:g.BYTE,length:En(n.data)}]);break;case g.BYTE:e.push([{data:n.data,mode:g.BYTE,length:En(n.data)}])}}return e}function ii(t,e){let r={},n={start:{}},o=["start"];for(let i=0;i<t.length;i++){let a=t[i],s=[];for(let c=0;c<a.length;c++){let u=a[c],d=""+i+c;s.push(d),r[d]={node:u,lastCount:0},n[d]={};for(let p=0;p<o.length;p++){let l=o[p];r[l]&&r[l].node.mode===u.mode?(n[l][d]=Xt(r[l].lastCount+u.length,u.mode)-Xt(r[l].lastCount,u.mode),r[l].lastCount+=u.length):(r[l]&&(r[l].lastCount=u.length),n[l][d]=Xt(u.length,u.mode)+4+g.getCharCountIndicator(u.mode,e))}}o=s}for(let i=0;i<o.length;i++)n[o[i]].end=0;return{map:n,table:r}}function An(t,e){let r,n=g.getBestModeForData(t);if(r=g.from(e,n),r!==g.BYTE&&r.bit<n.bit)throw new Error('"'+t+'" cannot be encoded with mode '+g.toString(r)+`.
+ Suggested mode is: `+g.toString(n));switch(r===g.KANJI&&!dt.isKanjiModeEnabled()&&(r=g.BYTE),r){case g.NUMERIC:return new bn(t);case g.ALPHANUMERIC:return new Sn(t);case g.KANJI:return new vn(t);case g.BYTE:return new Cn(t)}}ve.fromArray=function(e){return e.reduce(function(r,n){return typeof n=="string"?r.push(An(n,null)):n.data&&r.push(An(n.data,n.mode)),r},[])};ve.fromString=function(e,r){let n=Tn(e,dt.isKanjiModeEnabled()),o=oi(n),i=ii(o,r),a=ri.find_path(i.map,"start","end"),s=[];for(let c=1;c<a.length-1;c++)s.push(i.table[a[c]].node);return ve.fromArray(ni(s))};ve.rawSplit=function(e){return ve.fromArray(Tn(e,dt.isKanjiModeEnabled()))}});var Kn=E(Pn=>{var ft=Z(),Zt=nt(),ai=Mr(),si=Lr(),ci=Hr(),ui=zr(),tr=$r(),rr=Lt(),di=Xr(),lt=on(),li=un(),fi=ee(),Qt=In();function pi(t,e){let r=t.size,n=ui.getPositions(e);for(let o=0;o<n.length;o++){let i=n[o][0],a=n[o][1];for(let s=-1;s<=7;s++)if(!(i+s<=-1||r<=i+s))for(let c=-1;c<=7;c++)a+c<=-1||r<=a+c||(s>=0&&s<=6&&(c===0||c===6)||c>=0&&c<=6&&(s===0||s===6)||s>=2&&s<=4&&c>=2&&c<=4?t.set(i+s,a+c,!0,!0):t.set(i+s,a+c,!1,!0))}}function hi(t){let e=t.size;for(let r=8;r<e-8;r++){let n=r%2===0;t.set(r,6,n,!0),t.set(6,r,n,!0)}}function yi(t,e){let r=ci.getPositions(e);for(let n=0;n<r.length;n++){let o=r[n][0],i=r[n][1];for(let a=-2;a<=2;a++)for(let s=-2;s<=2;s++)a===-2||a===2||s===-2||s===2||a===0&&s===0?t.set(o+a,i+s,!0,!0):t.set(o+a,i+s,!1,!0)}}function mi(t,e){let r=t.size,n=lt.getEncodedBits(e),o,i,a;for(let s=0;s<18;s++)o=Math.floor(s/3),i=s%3+r-8-3,a=(n>>s&1)===1,t.set(o,i,a,!0),t.set(i,o,a,!0)}function er(t,e,r){let n=t.size,o=li.getEncodedBits(e,r),i,a;for(i=0;i<15;i++)a=(o>>i&1)===1,i<6?t.set(i,8,a,!0):i<8?t.set(i+1,8,a,!0):t.set(n-15+i,8,a,!0),i<8?t.set(8,n-i-1,a,!0):i<9?t.set(8,15-i-1+1,a,!0):t.set(8,15-i-1,a,!0);t.set(n-8,8,1,!0)}function gi(t,e){let r=t.size,n=-1,o=r-1,i=7,a=0;for(let s=r-1;s>0;s-=2)for(s===6&&s--;;){for(let c=0;c<2;c++)if(!t.isReserved(o,s-c)){let u=!1;a<e.length&&(u=(e[a]>>>i&1)===1),t.set(o,s-c,u),i--,i===-1&&(a++,i=7)}if(o+=n,o<0||r<=o){o-=n,n=-n;break}}}function wi(t,e,r){let n=new ai;r.forEach(function(c){n.put(c.mode.bit,4),n.put(c.getLength(),fi.getCharCountIndicator(c.mode,t)),c.write(n)});let o=ft.getSymbolTotalCodewords(t),i=rr.getTotalCodewordsCount(t,e),a=(o-i)*8;for(n.getLengthInBits()+4<=a&&n.put(0,4);n.getLengthInBits()%8!==0;)n.putBit(0);let s=(a-n.getLengthInBits())/8;for(let c=0;c<s;c++)n.put(c%2?17:236,8);return Ei(n,t,e)}function Ei(t,e,r){let n=ft.getSymbolTotalCodewords(e),o=rr.getTotalCodewordsCount(e,r),i=n-o,a=rr.getBlocksCount(e,r),s=n%a,c=a-s,u=Math.floor(n/a),d=Math.floor(i/a),p=d+1,l=u-d,h=new di(l),y=0,w=new Array(a),I=new Array(a),m=0,T=new Uint8Array(t.buffer);for(let _=0;_<a;_++){let x=_<c?d:p;w[_]=T.slice(y,y+x),I[_]=h.encode(w[_]),y+=x,m=Math.max(m,x)}let S=new Uint8Array(n),K=0,P,B;for(P=0;P<m;P++)for(B=0;B<a;B++)P<w[B].length&&(S[K++]=w[B][P]);for(P=0;P<l;P++)for(B=0;B<a;B++)S[K++]=I[B][P];return S}function Ai(t,e,r,n){let o;if(Array.isArray(t))o=Qt.fromArray(t);else if(typeof t=="string"){let u=e;if(!u){let d=Qt.rawSplit(t);u=lt.getBestVersionForData(d,r)}o=Qt.fromString(t,u||40)}else throw new Error("Invalid data");let i=lt.getBestVersionForData(o,r);if(!i)throw new Error("The amount of data is too big to be stored in a QR Code");if(!e)e=i;else if(e<i)throw new Error(`
+The chosen QR Code version cannot contain this amount of data.
+Minimum version required to store current data is: `+i+`.
+`);let a=wi(e,r,o),s=ft.getSymbolSize(e),c=new si(s);return pi(c,e),hi(c),yi(c,e),er(c,r,0),e>=7&&mi(c,e),gi(c,a),isNaN(n)&&(n=tr.getBestMask(c,er.bind(null,c,r))),tr.applyMask(n,c),er(c,r,n),{modules:c,version:e,errorCorrectionLevel:r,maskPattern:n,segments:o}}Pn.create=function(e,r){if(typeof e>"u"||e==="")throw new Error("No input text");let n=Zt.M,o,i;return typeof r<"u"&&(n=Zt.from(r.errorCorrectionLevel,Zt.M),o=lt.from(r.version),i=tr.from(r.maskPattern),r.toSJISFunc&&ft.setToSJISFunction(r.toSJISFunc)),Ai(e,o,n,i)}});var nr=E(fe=>{function Jn(t){if(typeof t=="number"&&(t=t.toString()),typeof t!="string")throw new Error("Color should be defined as hex string");let e=t.slice().replace("#","").split("");if(e.length<3||e.length===5||e.length>8)throw new Error("Invalid hex color: "+t);(e.length===3||e.length===4)&&(e=Array.prototype.concat.apply([],e.map(function(n){return[n,n]}))),e.length===6&&e.push("F","F");let r=parseInt(e.join(""),16);return{r:r>>24&255,g:r>>16&255,b:r>>8&255,a:r&255,hex:"#"+e.slice(0,6).join("")}}fe.getOptions=function(e){e||(e={}),e.color||(e.color={});let r=typeof e.margin>"u"||e.margin===null||e.margin<0?4:e.margin,n=e.width&&e.width>=21?e.width:void 0,o=e.scale||4;return{width:n,scale:n?4:o,margin:r,color:{dark:Jn(e.color.dark||"#000000ff"),light:Jn(e.color.light||"#ffffffff")},type:e.type,rendererOpts:e.rendererOpts||{}}};fe.getScale=function(e,r){return r.width&&r.width>=e+r.margin*2?r.width/(e+r.margin*2):r.scale};fe.getImageWidth=function(e,r){let n=fe.getScale(e,r);return Math.floor((e+r.margin*2)*n)};fe.qrToImageData=function(e,r,n){let o=r.modules.size,i=r.modules.data,a=fe.getScale(o,n),s=Math.floor((o+n.margin*2)*a),c=n.margin*a,u=[n.color.light,n.color.dark];for(let d=0;d<s;d++)for(let p=0;p<s;p++){let l=(d*s+p)*4,h=n.color.light;if(d>=c&&p>=c&&d<s-c&&p<s-c){let y=Math.floor((d-c)/a),w=Math.floor((p-c)/a);h=u[i[y*o+w]?1:0]}e[l++]=h.r,e[l++]=h.g,e[l++]=h.b,e[l]=h.a}}});var Rn=E(pt=>{var or=nr();function bi(t,e,r){t.clearRect(0,0,e.width,e.height),e.style||(e.style={}),e.height=r,e.width=r,e.style.height=r+"px",e.style.width=r+"px"}function Si(){try{return document.createElement("canvas")}catch{throw new Error("You need to specify a canvas element")}}pt.render=function(e,r,n){let o=n,i=r;typeof o>"u"&&(!r||!r.getContext)&&(o=r,r=void 0),r||(i=Si()),o=or.getOptions(o);let a=or.getImageWidth(e.modules.size,o),s=i.getContext("2d"),c=s.createImageData(a,a);return or.qrToImageData(c.data,e,o),bi(s,i,a),s.putImageData(c,0,0),i};pt.renderToDataURL=function(e,r,n){let o=n;typeof o>"u"&&(!r||!r.getContext)&&(o=r,r=void 0),o||(o={});let i=pt.render(e,r,o),a=o.type||"image/png",s=o.rendererOpts||{};return i.toDataURL(a,s.quality)}});var _n=E(xn=>{var Ci=nr();function Bn(t,e){let r=t.a/255,n=e+'="'+t.hex+'"';return r<1?n+" "+e+'-opacity="'+r.toFixed(2).slice(1)+'"':n}function ir(t,e,r){let n=t+e;return typeof r<"u"&&(n+=" "+r),n}function vi(t,e,r){let n="",o=0,i=!1,a=0;for(let s=0;s<t.length;s++){let c=Math.floor(s%e),u=Math.floor(s/e);!c&&!i&&(i=!0),t[s]?(a++,s>0&&c>0&&t[s-1]||(n+=i?ir("M",c+r,.5+u+r):ir("m",o,0),o=0,i=!1),c+1<e&&t[s+1]||(n+=ir("h",a),a=0)):o++}return n}xn.render=function(e,r,n){let o=Ci.getOptions(r),i=e.modules.size,a=e.modules.data,s=i+o.margin*2,c=o.color.light.a?"<path "+Bn(o.color.light,"fill")+' d="M0 0h'+s+"v"+s+'H0z"/>':"",u="<path "+Bn(o.color.dark,"stroke")+' d="'+vi(a,i,o.margin)+'"/>',d='viewBox="0 0 '+s+" "+s+'"',l='<svg xmlns="http://www.w3.org/2000/svg" '+(o.width?'width="'+o.width+'" height="'+o.width+'" ':"")+d+' shape-rendering="crispEdges">'+c+u+`</svg>
+`;return typeof n=="function"&&n(null,l),l}});var kn=E(He=>{var Ti=Wr(),ar=Kn(),Nn=Rn(),Ii=_n();function sr(t,e,r,n,o){let i=[].slice.call(arguments,1),a=i.length,s=typeof i[a-1]=="function";if(!s&&!Ti())throw new Error("Callback required as last argument");if(s){if(a<2)throw new Error("Too few arguments provided");a===2?(o=r,r=e,e=n=void 0):a===3&&(e.getContext&&typeof o>"u"?(o=n,n=void 0):(o=n,n=r,r=e,e=void 0))}else{if(a<1)throw new Error("Too few arguments provided");return a===1?(r=e,e=n=void 0):a===2&&!e.getContext&&(n=r,r=e,e=void 0),new Promise(function(c,u){try{let d=ar.create(r,n);c(t(d,e,n))}catch(d){u(d)}})}try{let c=ar.create(r,n);o(null,t(c,e,n))}catch(c){o(c)}}He.create=ar.create;He.toCanvas=sr.bind(null,Nn.render);He.toDataURL=sr.bind(null,Nn.renderToDataURL);He.toString=sr.bind(null,function(t,e,r){return Ii.render(t,r)})});var vo=_o(kn(),1);var re=new TextEncoder,Te=new TextDecoder,yt=new TextDecoder("utf-8",{fatal:!0}),ht=2**32;function k(...t){let e=t.reduce((o,{length:i})=>o+i,0),r=new Uint8Array(e),n=0;for(let o of t)r.set(o,n),n+=o.length;return r}function cr(t,e,r){if(e<0||e>=ht)throw new RangeError(`value must be >= 0 and <= ${ht-1}. Received ${e}`);t.set([e>>>24,e>>>16,e>>>8,e&255],r)}function ur(t){let e=Math.floor(t/ht),r=t%ht,n=new Uint8Array(8);return cr(n,e,0),cr(n,r,4),n}function mt(t){let e=new Uint8Array(4);return cr(e,t),e}var Pi=/[^\x00-\x7f]/;function W(t){if(typeof t=="string"&&t.length>=128){if(Pi.test(t))throw new TypeError("non-ASCII string encountered in encode()");return re.encode(t)}let e=new Uint8Array(t.length);for(let r=0;r<t.length;r++){let n=t.charCodeAt(r);if(n>127)throw new TypeError("non-ASCII string encountered in encode()");e[r]=n}return e}function Wn(t,e=!1){if(Uint8Array.prototype.toBase64)return t.toBase64({alphabet:e?"base64url":"base64",omitPadding:e});let r=32768,n=[];for(let i=0;i<t.length;i+=r)n.push(String.fromCharCode.apply(null,t.subarray(i,i+r)));let o=btoa(n.join(""));return e?o.replace(/=/g,"").replace(/\+/g,"-").replace(/\//g,"_"):o}function Un(t,e=!1){if(Uint8Array.fromBase64)return Uint8Array.fromBase64(t,{alphabet:e?"base64url":"base64"});if(e){if(t.includes("+")||t.includes("/"))throw new TypeError("Invalid base64url");t=t.replace(/-/g,"+").replace(/_/g,"/")}let r=atob(t),n=new Uint8Array(r.length);for(let o=0;o<r.length;o++)n[o]=r.charCodeAt(o);return n}async function Dn(t,e){let r=`SHA-${t.slice(-3)}`;return new Uint8Array(await crypto.subtle.digest(r,e))}var q=class extends Error{static code="ERR_JOSE_GENERIC";code="ERR_JOSE_GENERIC";constructor(e,r){super(e,r),this.name=this.constructor.name,Error.captureStackTrace?.(this,this.constructor)}},G=class extends q{static code="ERR_JWT_CLAIM_VALIDATION_FAILED";code="ERR_JWT_CLAIM_VALIDATION_FAILED";claim;reason;payload;constructor(e,r,n="unspecified",o="unspecified"){super(e,{cause:{claim:n,reason:o,payload:r}}),this.claim=n,this.reason=o,this.payload=r}},qe=class extends q{static code="ERR_JWT_EXPIRED";code="ERR_JWT_EXPIRED";claim;reason;payload;constructor(e,r,n="unspecified",o="unspecified"){super(e,{cause:{claim:n,reason:o,payload:r}}),this.claim=n,this.reason=o,this.payload=r}},pe=class extends q{static code="ERR_JOSE_ALG_NOT_ALLOWED";code="ERR_JOSE_ALG_NOT_ALLOWED"},b=class extends q{static code="ERR_JOSE_NOT_SUPPORTED";code="ERR_JOSE_NOT_SUPPORTED"},Fe=class extends q{static code="ERR_JWE_DECRYPTION_FAILED";code="ERR_JWE_DECRYPTION_FAILED";constructor(e="decryption operation failed",r){super(e,r)}},f=class extends q{static code="ERR_JWE_INVALID";code="ERR_JWE_INVALID"},v=class extends q{static code="ERR_JWS_INVALID";code="ERR_JWS_INVALID"},ne=class extends q{static code="ERR_JWT_INVALID";code="ERR_JWT_INVALID"};var gt=class extends q{static code="ERR_JWS_SIGNATURE_VERIFICATION_FAILED";code="ERR_JWS_SIGNATURE_VERIFICATION_FAILED";constructor(e="signature verification failed",r){super(e,r)}};var Ki="The input to be decoded is not correctly encoded.";function he(t){try{return Un(typeof t=="string"?t:Te.decode(t),!0)}catch(e){throw new TypeError(Ki,{cause:e})}}function R(t){return Wn(typeof t=="string"?re.encode(t):t,!0)}function Y(t,e){if(!(t instanceof Uint8Array))throw new TypeError(`${e} must be an instance of Uint8Array`)}function U(t){if(typeof t!="object"||t===null||Object.prototype.toString.call(t)!=="[object Object]")return!1;let e=Object.getPrototypeOf(t);return e===null||Object.getPrototypeOf(e)===null}function oe(...t){let e=new Set;for(let r of t)if(r)for(let n of Object.keys(r)){if(e.has(n))return!1;e.add(n)}return!0}function ye(t,e){if(t!==void 0)throw new TypeError(`${e} can only be called once`)}function O(t,e,r){try{return he(t)}catch{throw new r(`Failed to base64url decode the ${e}`)}}function wt(t,e,r){try{return W(t)}catch{throw new r(`The ${e} is not a valid base64url string`)}}function Et(t,e,r){let n;try{n=JSON.parse(yt.decode(he(t)))}catch{throw new e(r)}if(!U(n))throw new e(r);return n}var At={__proto__:null,b64:!0},bt={__proto__:null};function ze(t,e){if(e!==void 0&&(!Array.isArray(e)||e.some(r=>typeof r!="string")))throw new TypeError(`"${t}" option must be an array of strings`);return e===void 0?void 0:new Set(e)}function St(t,e){let{crit:r}=e??{};if(Array.isArray(r)&&new Set(r).size!==r.length)throw new t('"crit" (Critical) Header Parameter MUST NOT contain duplicate values')}function ie(t,e,r,n,o){if(o.crit!==void 0&&n?.crit===void 0)throw new t('"crit" (Critical) Header Parameter MUST be integrity protected');if(!n||n.crit===void 0)return[];if(!Array.isArray(n.crit)||n.crit.length===0||n.crit.some(a=>typeof a!="string"||a.length===0))throw new t('"crit" (Critical) Header Parameter MUST be an array of non-empty strings when present');let i=r===void 0?e:{__proto__:null,...r,...e};for(let a of n.crit){if(!(a in i))throw new b(`Extension Header Parameter "${a}" is not recognized`);if(!Object.hasOwn(o,a)||o[a]===void 0)throw new t(`Extension Header Parameter "${a}" is missing`);if(i[a]&&(!Object.hasOwn(n,a)||n[a]===void 0))throw new t(`Extension Header Parameter "${a}" MUST be integrity protected`)}return n.crit}function Ct(t,e){if(e.includes("b64")){let r=t.b64;if(typeof r!="boolean")throw new v('The "b64" (base64url-encode payload) Header Parameter must be a boolean');return r}return!0}function me(t,e){let r,n;try{r=JSON.stringify(e),n=JSON.parse(r)}catch(o){throw new t("JOSE Header is not valid JSON",{cause:o})}if(!U(n))throw new t("JOSE Header is not a JSON object");return[n,r]}var Ji=t=>t[Symbol.toStringTag],Ri=(t,e,r)=>{let{alg:n}=t;if(e.use!==void 0){let o=r==="sign"||r==="verify"?"sig":"enc";if(e.use!==o)throw new TypeError(`Invalid key for this operation, its "use" must be "${o}" when present`)}if(e.alg!==void 0&&e.alg!==n)throw new TypeError(`Invalid key for this operation, its "alg" must be "${n}" when present`);if(Array.isArray(e.key_ops)){let o=r==="encrypt"||r==="decrypt"?t.ops?.[r==="encrypt"?0:1]:r;if(o&&!e.key_ops.includes(o))throw new TypeError(`Invalid key for this operation, its "key_ops" must include "${o}" when present`)}};async function F(t,e,r){let{alg:n,secret:o}=t,i=r==="decrypt"||r==="sign";if(o&&e instanceof Uint8Array)return e;let a,s;if(U(e)){if(a=hr(e),typeof a.kty!="string")throw Mn(n,e,o);if(!(o?a.kty==="oct"&&typeof a.k=="string":a.kty!=="oct"&&(i?a.kty==="AKP"&&typeof a.priv=="string"||typeof a.d=="string":a.d===void 0&&a.priv===void 0)))throw new TypeError(o?'JSON Web Key for symmetric algorithms must have JWK "kty" (Key Type) equal to "oct" and the JWK "k" (Key Value) present':`JSON Web Key for this operation must be a ${i?"private":"public"} JWK`);if(Ri(t,a,r),a.kty==="oct")return he(a.k);if(!Object.isFrozen(e)){let{key_ops:d}=e;Array.isArray(d)&&Object.freeze(d),Object.freeze(e)}}else{if(!xi(e))throw Mn(n,e,o);let d=o?"secret":i?"private":"public";if(e.type!==d&&(o||["secret","public","private"].includes(e.type)))throw new TypeError(`${Ji(e)} instances must be of type "${d}" for the ${n} algorithm`);if(ae(e))return e;if(s=e,s.type==="secret")return s.export()}dr||=new WeakMap;let c=e,u=dr.get(c);if(u?.[n])return u[n];if(u||dr.set(c,u={}),s&&typeof s.toCryptoKey=="function"){let d=s.type==="public",p=Bi[s.asymmetricKeyDetails?.namedCurve],l=t.resolve?.({crv:p,asymmetricKeyType:s.asymmetricKeyType})??t.subtle;return u[n]=s.toCryptoKey(l,d,t.usages[d?0:1])}return a??=s.export({format:"jwk"}),a.alg=n,u[n]=await Ke(t,a)}var dr,Bi={__proto__:null,prime256v1:"P-256",secp384r1:"P-384",secp521r1:"P-521"};function Tt(t){if(!ae(t))throw new Error("CryptoKey instance expected")}var ae=t=>{if(t?.[Symbol.toStringTag]==="CryptoKey")return!0;try{return t instanceof CryptoKey}catch{return!1}},lr=t=>t?.[Symbol.toStringTag]==="KeyObject",xi=t=>ae(t)||lr(t);function On(t,e,...r){if(r.length>2){let n=r.pop();t+=`one of type ${r.join(", ")}, or ${n}.`}else r.length===2?t+=`one of type ${r[0]} or ${r[1]}.`:t+=`of type ${r[0]}.`;return e==null?t+=` Received ${e}`:typeof e=="function"&&e.name?t+=` Received function ${e.name}`:typeof e=="object"&&e!=null&&e.constructor?.name&&(t+=` Received an instance of ${e.constructor.name}`),t}var Ie=(t,...e)=>On("Key must be ",t,...e);function Mn(t,e,r){let n=["CryptoKey","KeyObject","JSON Web Key"];return r&&n.push("Uint8Array"),new TypeError(On(`Key for the ${t} algorithm must be `,e,...n))}var vt=(t,e="algorithm.name")=>new TypeError(`CryptoKey does not support this operation, its ${e} must be ${t}`);function fr(t,e){if(e&&!t.usages.includes(e))throw new TypeError(`CryptoKey does not support this operation, its usages must include ${e}.`)}function Pe(t,e){let{modulusLength:r}=e.algorithm;if(typeof r!="number"||r<2048)throw new TypeError(`${t} requires key modulusLength to be 2048 bits or larger`)}function pr(t,e,r){let n=t.algorithm;if(n.name!==e.name)throw vt(e.name);if(e.hash&&n.hash?.name!==e.hash)throw vt(e.hash,"algorithm.hash");if(e.namedCurve&&n.namedCurve!==e.namedCurve)throw vt(e.namedCurve,"algorithm.namedCurve");if(e.length!==void 0&&n.length!==e.length)throw vt(e.length,"algorithm.length");fr(t,r)}function _i(t){return{__proto__:null,...t}}function hr(t){let e=_i(t);if(e.ext!==void 0&&typeof e.ext!="boolean")throw new TypeError('"ext" (Extractable) Parameter must be a boolean');if(e.key_ops!==void 0){let r=e.key_ops,n=Array.isArray(r)?[...r]:void 0;if(!n||n.some(o=>typeof o!="string")||new Set(n).size!==n.length)throw new TypeError('"key_ops" (Key Operations) Parameter must be an array of unique strings');e.key_ops=n}return e}function It(t){if(t!==void 0&&typeof t!="boolean")throw new TypeError('"extractable" option must be a boolean');return t}async function Ke(t,e,r){if(!t.kty.includes(e.kty))throw new b('Invalid or unsupported JWK "alg" (Algorithm) Parameter value');let n=t.resolve?.({kty:e.kty,crv:e.crv})??t.subtle,o=!!(e.d||e.priv),i={...e,ext:r??e.ext};return i.kty!=="AKP"&&delete i.alg,delete i.use,crypto.subtle.importKey("jwk",i,n,i.ext??!o,e.key_ops??t.usages[o?1:0])}async function z(t,e,r,n=!1){return t instanceof Uint8Array&&(t=await crypto.subtle.importKey("raw",t,e,n,[r])),pr(t,e,r),t}var $e=t=>crypto.getRandomValues(new Uint8Array(t.cekBits>>3));function Pt(t,e){let r=t.byteLength<<3;if(r!==e)throw new f(`Invalid Content Encryption Key length. Expected ${e} bits, got ${r} bits`)}var Ni=t=>crypto.getRandomValues(new Uint8Array(t.ivBits>>3));function Ln(t,e){if(e.length<<3!==t.ivBits)throw new f("Invalid Initialization Vector length")}async function Hn(t,e,r){if(!(e instanceof Uint8Array))throw new TypeError(Ie(e,"Uint8Array"));let n=t.cekBits>>1,o=await crypto.subtle.importKey("raw",e.subarray(n>>3),"AES-CBC",!1,[r]),i=await crypto.subtle.importKey("raw",e.subarray(0,n>>3),{hash:`SHA-${n<<1}`,name:"HMAC"},!1,["sign"]);return[o,i,n]}async function qn(t,e,r){return new Uint8Array((await crypto.subtle.sign("HMAC",t,e)).slice(0,r>>3))}async function ki(t,e,r,n,o){let[i,a,s]=await Hn(t,r,"encrypt"),c=new Uint8Array(await crypto.subtle.encrypt({iv:n,name:"AES-CBC"},i,e)),u=k(o,n,c,ur(o.length*8)),d=await qn(a,u,s);return{ciphertext:c,tag:d,iv:n}}async function Wi(t,e){let r={name:"HMAC",hash:"SHA-256"},n=await crypto.subtle.generateKey(r,!1,["sign","verify"]),o=await crypto.subtle.sign(r,n,t);return crypto.subtle.verify(r,n,o,e)}async function Ui(t,e,r,n,o,i){let[a,s,c]=await Hn(t,e,"decrypt"),u=k(i,n,r,ur(i.length*8)),d=await qn(s,u,c);try{if(await Wi(o,d))return new Uint8Array(await crypto.subtle.decrypt({iv:n,name:"AES-CBC"},a,r))}catch{}throw new Fe}async function Kt(t,e,r,n,o){if(!ae(r)&&!(r instanceof Uint8Array))throw new TypeError(Ie(r,"CryptoKey","KeyObject","Uint8Array","JSON Web Key"));if(n?Ln(t,n):n=Ni(t),r instanceof Uint8Array&&Pt(r,t.cekBits),t.cbc)return ki(t,e,r,n,o);let i=await z(r,t.subtle,"encrypt"),a=new Uint8Array(await crypto.subtle.encrypt({additionalData:o,iv:n,name:"AES-GCM",tagLength:128},i,e));return{ciphertext:a.subarray(0,-16),tag:a.subarray(-16),iv:n}}async function Jt(t,e,r,n,o,i){if(!ae(e)&&!(e instanceof Uint8Array))throw new TypeError(Ie(e,"CryptoKey","KeyObject","Uint8Array","JSON Web Key"));if(!n)throw new f("JWE Initialization Vector missing");if(!o)throw new f("JWE Authentication Tag missing");if(!t.cbc&&o.length!==16)throw new f("Invalid Authentication Tag length");if(Ln(t,n),e instanceof Uint8Array&&Pt(e,t.cekBits),t.cbc)return Ui(t,e,r,n,o,i);let a=await z(e,t.subtle,"decrypt");try{return new Uint8Array(await crypto.subtle.decrypt({additionalData:i,iv:n,name:"AES-GCM",tagLength:128},a,k(r,o)))}catch{throw new Fe}}function Ve(t){let e={__proto__:null};for(let r in t)e[r]={...t[r],alg:r};return e}var Di=[["encrypt","wrapKey"],["decrypt","unwrapKey"]],Mi=[[],["deriveBits"]],xt=[[],[]];function Rt(t){return{kty:["RSA"],mode:"key-encryption",subtle:{name:"RSA-OAEP",hash:`SHA-${t}`},usages:Di,ops:["wrapKey","unwrapKey"]}}function Bt(t){return{kty:["EC","OKP"],mode:t,subtle:{name:"ECDH"},resolve:({kty:e,crv:r,asymmetricKeyType:n})=>{if(r==="X25519"||n==="x25519")return{name:"X25519"};if(e==="OKP")throw new b('Invalid or unsupported JWK "alg" (Algorithm) Parameter value');return{name:"ECDH",namedCurve:r}},usages:Mi,ops:[void 0,"deriveBits"]}}function Je(t,e=!1){return{kty:["oct"],mode:"key-wrapping",secret:!0,subtle:{name:e?"AES-GCM":"AES-KW",length:t},usages:xt,ops:e?["encrypt","decrypt"]:["wrapKey","unwrapKey"]}}function yr(){return{kty:["oct"],mode:"key-wrapping",secret:!0,subtle:{name:"PBKDF2"},usages:xt,ops:["deriveBits","deriveBits"]}}var ge=Ve({dir:{kty:["oct"],mode:"direct-encryption",secret:!0,subtle:{name:"AES-GCM"},usages:xt,ops:["encrypt","decrypt"]},"RSA-OAEP":Rt(1),"RSA-OAEP-256":Rt(256),"RSA-OAEP-384":Rt(384),"RSA-OAEP-512":Rt(512),"ECDH-ES":Bt("direct-key-agreement"),"ECDH-ES+A128KW":Bt("key-agreement-with-key-wrapping"),"ECDH-ES+A192KW":Bt("key-agreement-with-key-wrapping"),"ECDH-ES+A256KW":Bt("key-agreement-with-key-wrapping"),A128KW:Je(128),A192KW:Je(192),A256KW:Je(256),A128GCMKW:Je(128,!0),A192GCMKW:Je(192,!0),A256GCMKW:Je(256,!0),"PBES2-HS256+A128KW":yr(),"PBES2-HS384+A192KW":yr(),"PBES2-HS512+A256KW":yr()}),Oi=["encrypt","decrypt"];function Re(t,e=!1){return{kty:["oct"],secret:!0,subtle:{name:e?"AES-CBC":"AES-GCM",length:t},usages:xt,ops:Oi,cekBits:t,ivBits:e?128:96,cbc:e}}var Li=Ve({A128GCM:Re(128),A192GCM:Re(192),A256GCM:Re(256),"A128CBC-HS256":Re(256,!0),"A192CBC-HS384":Re(384,!0),"A256CBC-HS512":Re(512,!0)});function Fn(t,e){throw new b(`Invalid or unsupported "${t}" (JWE ${e}) header value`)}function X(t){return(typeof t=="string"?ge[t]:void 0)??Fn("alg","Algorithm")}function we(t){return t.mode==="key-wrapping"||t.mode==="key-encryption"||t.mode==="key-agreement-with-key-wrapping"}function Ee(t){return(typeof t=="string"?Li[t]:void 0)??Fn("enc","Encryption Algorithm")}function zn(t,e){if(t.algorithm.name!=="ECDH"&&t.algorithm.name!=="X25519")throw new TypeError("CryptoKey does not support this operation, its algorithm.name must be ECDH or X25519");fr(t,e)}async function Hi(t,e,r){let n=await z(e,X(t).subtle,"wrapKey",!0),o=await crypto.subtle.importKey("raw",r,{hash:"SHA-256",name:"HMAC"},!0,["sign"]);return new Uint8Array(await crypto.subtle.wrapKey("raw",o,n,"AES-KW"))}async function qi(t,e,r){let n=await z(e,X(t).subtle,"unwrapKey",!0),o=await crypto.subtle.unwrapKey("raw",r,n,"AES-KW",{hash:"SHA-256",name:"HMAC"},!0,["sign"]);return new Uint8Array(await crypto.subtle.exportKey("raw",o))}function Vn(t,e,r){pr(e,X(t).subtle,r),Pe(t,e)}async function jn(t,e,r,n){if(!(t instanceof Uint8Array)||t.length<8)throw new f("PBES2 Salt Input must be 8 or more octets");if(!Number.isSafeInteger(r)||Math.sign(r)!==1)throw new f("PBES2 Count Input must be a positive integer");let o=k(W(e),Uint8Array.of(0),t),i=parseInt(e.slice(13,16),10),a={hash:`SHA-${e.slice(8,11)}`,iterations:r,name:"PBKDF2",salt:o},s=await z(n,X(e).subtle,"deriveBits");return new Uint8Array(await crypto.subtle.deriveBits(a,s,i))}function mr(t){return k(mt(t.length),t)}async function Fi(t,e,r){let n=e>>3,o=32,i=Math.ceil(n/o),a=new Uint8Array(i*o);for(let s=1;s<=i;s++){let c=await Dn("sha256",k(mt(s),t,r));a.set(c,(s-1)*o)}return a.slice(0,n)}async function Gn(t,e,r,n,o=new Uint8Array,i=new Uint8Array){zn(t),zn(e,"deriveBits");let a=k(mr(W(r)),mr(o),mr(i),mt(n)),s=new Uint8Array(await crypto.subtle.deriveBits({name:t.algorithm.name,public:t},e,t.algorithm.name==="X25519"?256:Math.ceil(parseInt(t.algorithm.namedCurve.slice(-3),10)/8)<<3));return Fi(s,n,a)}function Yn(t){Tt(t);let e=t.algorithm.namedCurve;if(e!=="P-256"&&e!=="P-384"&&e!=="P-521"&&t.algorithm.name!=="X25519")throw new b("ECDH with the provided key is not allowed or not supported by your javascript runtime")}function _t(t,e){let r=t[e];if(r!==void 0){if(typeof r!="string")throw new f(`JOSE Header "${e}" (Agreement Party${e==="apu"?"U":"V"}Info) invalid`);return O(r,e,f)}}function Xn(t,e){if(!(t===void 0||e===void 0||t.byteLength!==e.byteLength)){for(let r=0;r<t.byteLength;r++)if(t[r]!==e[r])return;throw new f('JOSE Header "apu" and "apv" values must be distinct')}}function zi(t){if(t===void 0)throw new f("JWE Encrypted Key missing")}function $n(t){if(t!==void 0)throw new f("Encountered unexpected JWE Encrypted Key")}function $i(t){if(t!==void 0&&t!==1/0&&(!Number.isSafeInteger(t)||t<1))throw new TypeError("maxPBES2Count must be a positive safe integer or Infinity")}async function Zn(t,e,r,n,o,i){let{alg:a}=t,s=t.mode;if(s==="direct-encryption")return $n(n),r;let c=s==="direct-key-agreement";switch(c?$n(n):zi(n),t.subtle.name){case"ECDH":{let{epk:u}=o;if(!U(u)||["d","k","p","q","dp","dq","qi","oth","priv"].some(y=>Object.hasOwn(u,y)))throw new f('JOSE Header "epk" (Ephemeral Public Key) missing or invalid');Yn(r);let d=await Ke(t,u),p=_t(o,"apu"),l=_t(o,"apv");Xn(p,l);let h=await Gn(d,r,c?e.alg:a,c?e.cekBits:parseInt(a.slice(-5,-2),10),p,l);if(c)return h;r=h;break}case"RSA-OAEP":return Tt(r),Vn(a,r,"decrypt"),new Uint8Array(await crypto.subtle.decrypt("RSA-OAEP",r,n));case"PBKDF2":{if(typeof o.p2c!="number")throw new f('JOSE Header "p2c" (PBES2 Count) missing or invalid');$i(i);let u=i??1e4;if(o.p2c>u)throw new f('JOSE Header "p2c" (PBES2 Count) out is of acceptable bounds');if(typeof o.p2s!="string")throw new f('JOSE Header "p2s" (PBES2 Salt) missing or invalid');let d=O(o.p2s,"p2s",f);r=await jn(d,a,o.p2c,r);break}case"AES-GCM":{if(typeof o.iv!="string")throw new f('JOSE Header "iv" (Initialization Vector) missing or invalid');if(typeof o.tag!="string")throw new f('JOSE Header "tag" (Authentication Tag) missing or invalid');let u=O(o.iv,"iv",f),d=O(o.tag,"tag",f);if(u.byteLength!==12)throw new f("Invalid Initialization Vector length");if(d.byteLength!==16)throw new f("Invalid Authentication Tag length");return Jt(Ee(a.slice(0,-2)),r,n,u,d,new Uint8Array)}}return qi(a.slice(-6),r,n)}async function Qn(t,e,r,n,o,i={}){let{alg:a,mode:s}=t,c=we(t);if(o!==void 0&&!c)throw new TypeError(`setContentEncryptionKey cannot be called with JWE "alg" (Algorithm) Header ${a}`);let u=await F(s==="direct-encryption"?e:t,r,"encrypt");if(s==="direct-encryption")return[u,void 0,void 0];let d=c?o??$e(e):void 0;d&&Pt(d,e.cekBits);let p,l;switch(t.subtle.name){case"ECDH":{Yn(u);let{apu:h,apv:y}=i;h!==void 0&&Y(h,'"apu"'),y!==void 0&&Y(y,'"apv"');let w=h??_t(n,"apu"),I=y??_t(n,"apv");Xn(w,I);let m;i.epk!==void 0?m=await F(t,i.epk,"decrypt"):m=(await crypto.subtle.generateKey(u.algorithm,!0,["deriveBits"])).privateKey;let T=crypto.subtle,S=m;if(!S.extractable){if(typeof T.getPublicKey!="function")throw new TypeError('CryptoKey for "epk" must be extractable');S=await T.getPublicKey(m,[])}let{x:K,y:P,crv:B,kty:_}=await T.exportKey("jwk",S),x=s==="direct-key-agreement",V=await Gn(u,m,x?e.alg:a,x?e.cekBits:parseInt(a.slice(-5,-2),10),w,I),D={x:K,crv:B,kty:_};if(_==="EC"&&(D.y=P),l={epk:D},h!==void 0&&(l.apu=R(h)),y!==void 0&&(l.apv=R(y)),x)return[V,void 0,l];u=V;break}case"RSA-OAEP":{Tt(u),Vn(a,u,"encrypt"),p=new Uint8Array(await crypto.subtle.encrypt("RSA-OAEP",u,d));break}case"PBKDF2":{let{p2c:h=2048,p2s:y=crypto.getRandomValues(new Uint8Array(16))}=i;u=await jn(y,a,h,u),l={p2c:h,p2s:R(y)};break}case"AES-GCM":{let h=i.iv===void 0?crypto.getRandomValues(new Uint8Array(12)):i.iv;if(!(h instanceof Uint8Array))throw new TypeError('"iv" must be an instance of Uint8Array');let y=await Kt(Ee(a.slice(0,-2)),d,u,h,new Uint8Array);p=y.ciphertext,l={iv:R(y.iv),tag:R(y.tag)}}}if(p??=await Hi(a.slice(-6),u,d),!(p instanceof Uint8Array)||!p.byteLength)throw new TypeError("JWE key management algorithm did not produce an Encrypted Key");return[d,p,l]}function Nt(t,e){if(t.zip!==void 0&&t.zip!=="DEF")throw new b('Unsupported JWE "zip" (Compression Algorithm) Header Parameter value.');if(t.zip!==void 0&&!e?.zip)throw new f('JWE "zip" (Compression Algorithm) Header Parameter MUST be in a protected header.')}function eo(t){if(typeof globalThis[t]>"u")throw new b(`JWE "zip" (Compression Algorithm) Header Parameter requires the ${t} API.`)}async function to(t,e,r=1/0){let n=t.writable.getWriter();n.write(e).catch(()=>{}),n.close().catch(()=>{});let o=[],i=0,a=t.readable.getReader();for(;;){let{value:s,done:c}=await a.read();if(c)break;if(o.push(s),i+=s.byteLength,r!==1/0&&i>r)throw new f("Decompressed plaintext exceeded the configured limit")}return k(...o)}async function ro(t){return eo("CompressionStream"),to(new CompressionStream("deflate-raw"),t)}async function no(t,e){return eo("DecompressionStream"),to(new DecompressionStream("deflate-raw"),t,e)}function Vi(t){let{protected:e,ciphertext:r,iv:n,tag:o,aad:i}=t,a;return e!==void 0&&(a=Et(e,f,"JWE Protected Header is invalid")),[a,O(r,"ciphertext",f),n!==void 0?O(n,"iv",f):void 0,o!==void 0?O(o,"tag",f):void 0,wt((e??"")+(i!==void 0?`.${i}`:""),"aad",f)]}function oo(t){return[t&&ze("keyManagementAlgorithms",t.keyManagementAlgorithms),t&&ze("contentEncryptionAlgorithms",t.contentEncryptionAlgorithms),t?.crit,t?.maxPBES2Count,t?.maxDecompressedLength]}async function ji(t,e,r,n=Vi(t)){let[o,i,a,s,c]=n,{header:u,unprotected:d,aad:p}=t,l;if(u!==void 0||d!==void 0){if(!oe(o,u,d))throw new f("JWE Protected, JWE Unprotected Header, and JWE Per-Recipient Unprotected Header Parameter names must be disjoint");l={...o,...u,...d}}else l=o??{};let[h,y,w,I,m]=e,{encrypted_key:T}=t;ie(f,bt,w,o,l),Nt(l,o);let{alg:S,enc:K}=l;if(typeof S!="string"||!S)throw new f("missing JWE Algorithm (alg) in JWE Header");let P=ge[S];if(T===""&&(!P||!we(P)))throw new f("JWE Encrypted Key incorrect type");let B=P?.mode==="integrated-encryption";if(!B&&(typeof K!="string"||!K))throw new f("missing JWE Encryption Algorithm (enc) in JWE Header");if(h&&!h.has(S)||!h&&S.startsWith("PBES2"))throw new pe('"alg" (Algorithm) Header Parameter value not allowed');let _;if(B){if(K!==void 0)throw new f('JWE "enc" (Encryption Algorithm) Header Parameter must not be present for integrated encryption');if(a?.byteLength)throw new f("JWE Initialization Vector must be empty for integrated encryption");if(s?.byteLength)throw new f("JWE Authentication Tag must be empty for integrated encryption")}else{if(y&&!y.has(K))throw new pe('"enc" (Encryption Algorithm) Header Parameter value not allowed');_=Ee(K)}let x;if(T!==void 0)try{x=O(T,"encrypted_key",f)}catch(N){if(!P||!we(P))throw N;x=new Uint8Array}let V=!1;typeof r=="function"&&(r=await r(o,t),V=!0);let D=P??X(S);we(D)&&x===void 0&&(x=new Uint8Array);let ce=await F(D.mode==="direct-encryption"?_:D,r,"decrypt"),M;if(D.mode==="integrated-encryption")M=await D.decrypt(ce,x,i,c,o,l);else{let N=_,$;try{$=await Zn(D,N,ce,x,l,I),we(D)&&$ instanceof Uint8Array&&$.byteLength<<3!==N.cekBits&&($=$e(N))}catch(rt){if(rt instanceof TypeError||rt instanceof f||rt instanceof b)throw rt;$=$e(N)}M=await Jt(N,$,i,a,s,c)}if(l.zip==="DEF"){let N=m??25e4;if(N===0)throw new b('JWE "zip" (Compression Algorithm) Header Parameter is not supported.');if(N!==1/0&&(!Number.isSafeInteger(N)||N<1))throw new TypeError("maxDecompressedLength must be 0, a positive safe integer, or Infinity");M=await no(M,N).catch($=>{throw $ instanceof f?$:new f("Failed to decompress plaintext",{cause:$})})}return{plaintext:M,...o&&{protectedHeader:o},...p!==void 0&&{additionalAuthenticatedData:O(p,"aad",f)},...d&&{sharedUnprotectedHeader:d},...u&&{unprotectedHeader:u},...V&&{key:ce}}}async function io(t,e,r){if(t instanceof Uint8Array&&(t=Te.decode(t)),typeof t!="string")throw new f("Compact JWE must be a string or Uint8Array");let{0:n,1:o,2:i,3:a,4:s,length:c}=t.split(".");if(c!==5)throw new f("Invalid Compact JWE");return ji({ciphertext:a,iv:i||void 0,protected:n,tag:s||void 0,encrypted_key:o||void 0},e,r)}async function gr(t,e,r){return io(t,oo(r),e)}function ao(t,e,r){if(!oe(t,e,r))throw new f("JWE Protected, JWE Shared Unprotected and JWE Per-Recipient Header Parameter names must be disjoint")}function Gi(t,e,r=!1){if(!t[1]&&!t[2]&&!t[3])throw new f("either setProtectedHeader, setUnprotectedHeader, or sharedUnprotectedHeader must be called before #encrypt()");e!==void 0&&(t[8]=e?.crit);let[,n,o,i,a,s,c,u,d]=t;if(a!==void 0&&Y(a,"JWE Additional Authenticated Data"),s!==void 0&&Y(s,"JWE Content Encryption Key"),c!==void 0&&Y(c,"JWE Initialization Vector"),!r&&n!==void 0&&(n=me(f,n)[0],t[1]=n),o!==void 0&&(o=me(f,o)[0],t[2]=o),!r&&i!==void 0&&(i=me(f,i)[0],t[3]=i),u!==void 0&&!U(u))throw new TypeError("JWE Key Management Parameters must be an object");ao(n,o,i);let p={...n,...o,...i};St(f,n),ie(f,bt,d,n,p),Nt(p,n);let{alg:l,enc:h}=p;if(typeof l!="string"||!l)throw new f('JWE "alg" (Algorithm) Header Parameter missing or invalid');let y=ge[l];if(y?.mode==="integrated-encryption"){if(h!==void 0)throw new f('JWE "enc" (Encryption Algorithm) Header Parameter must not be present for integrated encryption');if(s!==void 0)throw new TypeError(`setContentEncryptionKey cannot be called with JWE "alg" (Algorithm) Header ${l}`);if(c!==void 0)throw new TypeError(`setInitializationVector cannot be called with JWE "alg" (Algorithm) Header ${l}`);return[p,void 0,y]}if(typeof h!="string"||!h)throw new f('JWE "enc" (Encryption Algorithm) Header Parameter missing or invalid');return[p,Ee(h),y]}async function Yi(t,e,r){let[n,o,i]=e,[a,s,c,u,d,p,l,h,,y]=t,w=s,I=c,m=i??X(n.alg),T,S,K;m.mode==="integrated-encryption"?K=await F(m,r,"encrypt"):[K,T,S]=await Qn(m,o,r,n,p,h),S&&(y?I=I?{...I,...S}:S:w=w?{...w,...S}:S,ao(w,I,u));let P=w?R(JSON.stringify(w)):"",B=d?.byteLength?R(d):void 0,_=W(B?`${P}.${B}`:P),x=a;n.zip==="DEF"&&(x=await ro(x).catch(N=>{throw new f("Failed to compress plaintext",{cause:N})}));let V,D,ce;m.mode==="integrated-encryption"?[T,V]=await m.encrypt(K,x,_,w,n,h):{ciphertext:V,tag:D,iv:ce}=await Kt(o,x,K,l,_);let M={ciphertext:R(V)};return ce&&(M.iv=R(ce)),D&&(M.tag=R(D)),T?.byteLength&&(M.encrypted_key=R(T)),B&&(M.aad=B),w&&(M.protected=P),u&&(M.unprotected=u),I&&(M.header=I),M}async function so(t,e,r){return Yi(t,Gi(t,r),e)}function co(t){return[t.protected,t.encrypted_key,t.iv,t.ciphertext,t.tag].join(".")}var je=[["verify"],["sign"]];function wr(t){let e={name:"HMAC",hash:`SHA-${t}`};return{kty:["oct"],secret:!0,subtle:e,signing:e,usages:je}}function Be(t,e){let r={name:e?"RSA-PSS":"RSASSA-PKCS1-v1_5",hash:`SHA-${t}`};return{kty:["RSA"],subtle:r,signing:e?{...r,saltLength:e}:r,usages:je,minRsaBits:2048}}function Er(t,e){return{kty:["EC"],crv:t,subtle:{name:"ECDSA",namedCurve:t},signing:{name:"ECDSA",hash:`SHA-${e}`},usages:je}}function uo(){let t={name:"Ed25519"};return{kty:["OKP"],crv:"Ed25519",subtle:t,signing:t,usages:je}}function Ar(t){let e={name:`ML-DSA-${t}`};return{kty:["AKP"],subtle:e,signing:e,usages:je}}var br=Ve({HS256:wr(256),HS384:wr(384),HS512:wr(512),RS256:Be(256),RS384:Be(384),RS512:Be(512),PS256:Be(256,32),PS384:Be(384,48),PS512:Be(512,64),ES256:Er("P-256",256),ES384:Er("P-384",384),ES512:Er("P-521",512),EdDSA:uo(),Ed25519:uo(),"ML-DSA-44":Ar(44),"ML-DSA-65":Ar(65),"ML-DSA-87":Ar(87)});function kt(t){let e=typeof t=="string"?br[t]:void 0;if(!e)throw new b(`alg ${t} is not supported either by JOSE or your javascript runtime`);return e}function lo(t){return[t&&ze("algorithms",t.algorithms),t?.crit]}function Xi(t){return t===void 0?{}:Et(t,v,"JWS Protected Header is invalid")}function Zi(t){try{return W(t)}catch{throw new v("JWS Compact Serialization payload must use only ASCII characters")}}async function Qi(t,e,r,n,o){let{protected:i,header:a,payload:s}=t,c=o??Xi(i);if(!oe(c,a))throw new v("JWS Protected and JWS Unprotected Header Parameter names must be disjoint");let u={...c,...a},d=Ct(c,ie(v,At,e[1],c,u)),{alg:p}=u;if(typeof p!="string"||!p)throw new v('JWS "alg" (Algorithm) Header Parameter missing or invalid');if(e[0]&&!e[0].has(p))throw new pe('"alg" (Algorithm) Header Parameter value not allowed');if(d){if(typeof s!="string")throw new v("JWS Payload must be a string")}else if(typeof s!="string"&&!(s instanceof Uint8Array))throw new v("JWS Payload must be a string or an Uint8Array instance");let l=d||typeof s!="string"?s:n(s),h=!1;typeof r=="function"&&(r=await r(c,t),h=!0);let y=kt(p),w=k(i!==void 0?W(i):new Uint8Array,W("."),typeof l=="string"?e[2]??=wt(l,"payload",v):l),I=O(t.signature,"signature",v),m=await F(y,r,"verify"),T=await z(m,y.subtle,"verify");y.minRsaBits&&Pe(y.alg,T);let S=!1;try{S=await crypto.subtle.verify(y.signing,T,I,w)}catch{}if(!S)throw new gt;let K={payload:typeof l=="string"?O(l,"payload",v):l};return i!==void 0&&(K.protectedHeader=c),a!==void 0&&(K.unprotectedHeader=a),h?[{...K,key:m},d]:[K,d]}async function fo(t,e,r){if(t instanceof Uint8Array&&(t=Te.decode(t)),typeof t!="string")throw new v("Compact JWS must be a string or Uint8Array");let{0:n,1:o,2:i,length:a}=t.split(".");if(a!==3)throw new v("Invalid Compact JWS");return Qi({payload:o,protected:n,signature:i},e,r,Zi)}var Ge=t=>Math.floor(t.getTime()/1e3),ea={s:1,m:60,h:3600,d:86400,w:604800,y:31557600},ta=/^(\+|\-)? ?(\d+|\d+\.\d+) ?(seconds?|secs?|s|minutes?|mins?|m|hours?|hrs?|h|days?|d|weeks?|w|years?|yrs?|y)(?: (ago|from now))?$/i,xe="check_failed";function Sr(){throw new TypeError("Invalid time period format")}function Wt(t){typeof t!="string"&&Sr();let e=ta.exec(t);(!e||e[4]&&e[1])&&Sr();let r=parseFloat(e[2]),n=Math.round(r*ea[e[3][0].toLowerCase()]);return Number.isFinite(n)||Sr(),e[1]==="-"||e[4]==="ago"?-n:n}function _e(t,e){if(!Number.isFinite(e))throw new TypeError(`Invalid ${t} input`);return e}function Cr(t,e){if(typeof e!="string")throw new TypeError(`"${t}" claim must be a string`)}function ra(t){if(typeof t!="string"&&(!Array.isArray(t)||Array.from(t).some(e=>typeof e!="string")))throw new TypeError('"aud" claim must be a string or an array of strings')}function vr(t,e){return typeof t=="number"?_e(e,t):t instanceof Date?_e(e,Ge(t)):Ge(new Date)+Wt(t)}var po=t=>{let e=t.toLowerCase();return t.includes("/")?e:`application/${e}`},na=(t,e)=>typeof t=="string"?e.includes(t):Array.isArray(t)?e.some(r=>t.includes(r)):!1;function Tr(t,e,r=!1){let n=t[e];if(!(n===void 0&&!r)){if(typeof n!="number")throw new G(`"${e}" claim must be a number`,t,e,"invalid");return n}}function Ir(t,e){throw new G(`unexpected "${e}" claim value`,t,e,xe)}function ho(t,e,r={}){let n;try{n=JSON.parse(yt.decode(e))}catch{}if(!U(n))throw new ne("JWT Claims Set must be a top-level JSON object");let{typ:o}=r;if(o!==void 0&&(typeof t.typ!="string"||po(t.typ)!==po(o)))throw new G('unexpected "typ" JWT header value',n,"typ",xe);let{requiredClaims:i=[],issuer:a,subject:s,audience:c,maxTokenAge:u}=r,d=[...i];u!==void 0&&d.push("iat"),c!==void 0&&d.push("aud"),s!==void 0&&d.push("sub"),a!==void 0&&d.push("iss");for(let T of new Set(d.reverse()))if(!Object.hasOwn(n,T))throw new G(`missing required "${T}" claim`,n,T,"missing");a!==void 0&&!(Array.isArray(a)?a:[a]).includes(n.iss)&&Ir(n,"iss"),s!==void 0&&n.sub!==s&&Ir(n,"sub"),c!==void 0&&!na(n.aud,typeof c=="string"?[c]:c)&&Ir(n,"aud");let{clockTolerance:p}=r,l=0;if(typeof p=="string")l=Wt(p);else if(p!==void 0){if(typeof p!="number")throw new TypeError("Invalid clockTolerance option type");l=p}_e("clockTolerance option",l);let{currentDate:h}=r,y=_e("currentDate option",Ge(h===void 0?new Date:h)),w=Tr(n,"iat",u!==void 0),I=Tr(n,"nbf");if(I!==void 0&&I>y+l)throw new G('"nbf" claim timestamp check failed',n,"nbf",xe);let m=Tr(n,"exp");if(m!==void 0&&m<=y-l)throw new qe('"exp" claim timestamp check failed',n,"exp",xe);if(u!==void 0){let T=y-w,S=_e("maxTokenAge option",typeof u=="number"?u:Wt(u));if(T-l>S)throw new qe('"iat" claim timestamp check failed (too far in the past)',n,"iat",xe);if(T<-l)throw new G('"iat" claim timestamp check failed (it should be in the past)',n,"iat",xe)}return n}var yo;function se(t){return yo.get(t)}function mo(t){let e=se(t);for(let r of["iat","nbf","exp"]){let n=e[r];if(typeof n=="number"&&!Number.isFinite(n))throw new TypeError(`"${r}" claim must be a finite number`)}return re.encode(JSON.stringify(e))}var Ut=class{constructor(e={}){if(!U(e))throw new TypeError("JWT Claims Set MUST be an object");(yo||=new WeakMap).set(this,structuredClone(e))}setIssuer(e){return Cr("iss",e),se(this).iss=e,this}setSubject(e){return Cr("sub",e),se(this).sub=e,this}setAudience(e){return ra(e),se(this).aud=e,this}setJti(e){return Cr("jti",e),se(this).jti=e,this}setNotBefore(e){return se(this).nbf=vr(e,"setNotBefore"),this}setExpirationTime(e){return se(this).exp=vr(e,"setExpirationTime"),this}setIssuedAt(e){let r=se(this);return e===void 0?r.iat=Ge(new Date):typeof e=="string"?r.iat=_e("setIssuedAt",Ge(new Date)+Wt(e)):r.iat=vr(e,"setIssuedAt"),this}};async function Pr(t,e,r){let[n,o]=await fo(t,lo(r),e);if(!o)throw new ne("JWTs MUST NOT use unencoded payload");let i=ho(n.protectedHeader,n.payload,r);return{...n,payload:i}}var Ye=class{#e;constructor(e){Y(e,"plaintext"),this.#e=[e]}setContentEncryptionKey(e){return ye(this.#e[5],"setContentEncryptionKey"),this.#e[5]=e,this}setInitializationVector(e){return ye(this.#e[6],"setInitializationVector"),this.#e[6]=e,this}setProtectedHeader(e){return ye(this.#e[1],"setProtectedHeader"),this.#e[1]=e,this}setKeyManagementParameters(e){return ye(this.#e[7],"setKeyManagementParameters"),this.#e[7]=e,this}async encrypt(e,r){return co(await so([...this.#e],e,r))}};async function oa(t,e,r){let[n,o,i,a]=t,s="";if(o!==void 0){let m=me(v,o);o=m[0],s=R(m[1])}if(i!==void 0&&(i=me(v,i)[0]),!o&&!i)throw new v("either setProtectedHeader or setUnprotectedHeader must be called before #sign()");if(!oe(o,i))throw new v("JWS Protected and JWS Unprotected Header Parameter names must be disjoint");let c={...o,...i};St(v,o);let u=Ct(o,ie(v,At,a,o,c));u||r?.();let{alg:d}=c;if(typeof d!="string"||!d)throw new v('JWS "alg" (Algorithm) Header Parameter missing or invalid');let p=kt(d),l="",h=n,y;if(u){let m=t[4];m?(l=m[0]??=R(n),h=m[1]??=W(l)):(l=R(n),y=re.encode(`${s}.${l}`))}y??=k(W(s),W("."),h);let w=await z(await F(p,e,"sign"),p.subtle,"sign");p.minRsaBits&&Pe(p.alg,w);let I={signature:R(new Uint8Array(await crypto.subtle.sign(p.signing,w,y))),payload:l};return o&&(I.protected=s),i&&(I.header=i),[I,u]}async function go(t,e,r,n,o){let[i]=await oa([t,e,void 0,r],n,o);return`${i.protected}.${i.payload}.${i.signature}`}var ia=Ut,Xe=class extends ia{#e;setProtectedHeader(e){return ye(this.#e,"setProtectedHeader"),this.#e=e,this}async sign(e,r){return go(mo(this),this.#e,r?.crit,e,()=>{throw new ne("JWTs MUST NOT use unencoded payload")})}};var Kr='"alg" (Algorithm)';function Jr(t='JWK "alg" (Algorithm) Parameter'){throw new b(`Invalid or unsupported ${t} value`)}function Ze(t,e){return(typeof t=="string"?br[t]??ge[t]:void 0)??Jr(e)}async function Rr(t){if(lr(t))if(t.type==="secret")t=t.export();else return t.export({format:"jwk"});if(t instanceof Uint8Array)return{kty:"oct",k:R(t)};if(!ae(t))throw new TypeError(Ie(t,"CryptoKey","KeyObject","Uint8Array"));if(!t.extractable)throw new TypeError("non-extractable CryptoKey cannot be exported as a JWK");let e=await crypto.subtle.exportKey("jwk",t);delete e.ext,delete e.key_ops,delete e.use,e.kty!=="AKP"&&delete e.alg;for(let r of Object.keys(e))e[r]===void 0&&delete e[r];return e}async function Br(t,e,r){if(!U(t))throw new TypeError("JWK must be an object");let n=hr(t),o=It(r?.extractable),{alg:i}=n;if(e??=i,n.kty!=="oct"&&!e)throw new TypeError('"alg" argument is required when "jwk.alg" is not present');switch(n.kty){case"oct":if(typeof n.k!="string")throw new TypeError('missing "k" (Key Value) Parameter value');return he(n.k);case"AKP":{if(typeof i!="string"||!i)throw new TypeError('missing "alg" (Algorithm) Parameter value');if(e!==i)throw new TypeError("JWK alg and alg option value mismatch");return Ke(Ze(e),n,o)}case"RSA":case"EC":case"OKP":return Ke(Ze(e),n,o);default:throw new b('Unsupported "kty" (Key Type) Parameter value')}}function aa(t){let e=t?.modulusLength??2048;if(typeof e!="number"||!Number.isInteger(e)||e<2048)throw new b("Invalid or unsupported modulusLength option provided, 2048 bits or larger keys must be used");return e}async function Qe(t,e){let r=It(e?.extractable),n=Ze(t,Kr);n.secret&&Jr(Kr);let o;if(n.resolve){let i=e?.crv??"P-256";if(!["P-256","P-384","P-521","X25519"].includes(i))throw new b("Invalid or unsupported crv option provided, supported values are P-256, P-384, P-521, and X25519");o=n.resolve({crv:i})}else{if(n.crv!==void 0&&e?.crv!==void 0&&e.crv!==n.crv)throw new b(`Invalid or unsupported crv option provided, the only supported value for ${t} is ${n.crv}`);o=n.kty[0]==="RSA"?{...n.subtle,publicExponent:Uint8Array.of(1,0,1),modulusLength:aa(e)}:n.subtle}return crypto.subtle.generateKey(o,r??!1,[...n.usages[1],...n.usages[0]])}var wo="passie:request/",Eo="passie:reply/",Dt="demo:example:signer:read",Ao=(t,e,r,n,o)=>new Xe(t).setProtectedHeader({alg:"ES256",typ:"JWT"}).setIssuedAt().setAudience(r).setJti(n).setExpirationTime(o).sign(e),bo=async(t,e,r)=>(await Pr(t,e,{algorithms:["ES256"],audience:r,requiredClaims:["exp","iat","jti"],maxTokenAge:"5m"})).payload,xr=()=>Math.floor(Date.now()/1e3);function So(t,e){if(!t.startsWith(e)||t.length>4096)throw Error("Invalid link");return t.slice(e.length)}async function Co(){let t=await Qe("ES256"),e=await Qe("ES256");return{async request(){let r=crypto.randomUUID(),n=xr()+300,o=await Qe("ECDH-ES",{crv:"P-256"});return{link:wo+await Ao({scope:Dt,recipient:await Rr(o.publicKey)},e.privateKey,"demo-phone",r,n),cancel(){o=null},async consume(a){if(!o)throw Error("Request closed");let{plaintext:s}=await gr(So(a,Eo),o.privateKey,{keyManagementAlgorithms:["ECDH-ES"],contentEncryptionAlgorithms:["A256GCM"]}),c=await bo(new TextDecoder().decode(s),t.publicKey,"demo-workstation");if(!o||c.jti!==r||c.scope!==Dt||c.exp!==n||n<=xr()||c.token!=="FAKE-DEMO-ONLY")throw Error("Rejected");return o=null,!0}}},async approve(r){let n=await bo(So(r,wo),e.publicKey,"demo-phone");if(n.scope!==Dt||n.exp>xr()+300||n.recipient.crv!=="P-256")throw Error("Unexpected request");let o=await Ao({scope:Dt,token:"FAKE-DEMO-ONLY"},t.privateKey,"demo-workstation",n.jti,n.exp);return Eo+await new Ye(new TextEncoder().encode(o)).setProtectedHeader({alg:"ECDH-ES",enc:"A256GCM"}).encrypt(await Br(n.recipient,"ECDH-ES"))}}}var A=t=>document.getElementById(t),tt=t=>{for(let e of["start","request","active","closed"])A(e).hidden=e!==t;window.scrollTo(0,0)},_r,H,et,To;function Ne(t,e){clearTimeout(To),H?.cancel(),H=null,et=null,A("handoff").value="",A("result").textContent=t,A("description").textContent=e,tt("closed")}async function Io(){tt("start"),A("simulate").disabled=!0,A("launch").removeAttribute("href"),A("notice").textContent="";try{_r=await Co(),H=await _r.request();let t=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(H.link)),e=Array.from(new Uint8Array(t).slice(0,4),r=>r.toString(16).padStart(2,"0")).join("").toUpperCase();document.querySelectorAll(".code").forEach(r=>r.textContent=e.slice(0,4)+"-"+e.slice(4)),await vo.default.toCanvas(A("qr"),H.link,{margin:4,scale:7,errorCorrectionLevel:"M"}),A("launch").href=H.link,A("simulate").disabled=!1,To=setTimeout(()=>Ne("Request expired","Generate a new request to try again."),3e5)}catch{Ne("Demo unavailable","Use a modern browser with Web Crypto enabled.")}}A("launch").onclick=t=>{t.preventDefault(),H&&tt("request")};A("simulate").onclick=()=>tt("request");A("approve").onclick=async()=>{let t=H;A("approve").disabled=!0;try{let e=await _r.approve(t.link);H===t&&(et=e,tt("active"))}catch{Ne("Approval failed","Restart to generate a fresh request.")}finally{A("approve").disabled=!1}};A("copyButton").onclick=async()=>{try{await navigator.clipboard.writeText(et),A("notice").textContent="Encrypted reply copied"}catch{A("handoff").value=et,A("handoff").select(),A("notice").textContent="Copy the selected demo reply manually."}};A("transfer").onclick=()=>{A("handoff").value=et};A("verify").onclick=async()=>{let t=H;try{await t.consume(A("handoff").value.trim()),t===H&&Ne("Reply verified","The workstation accepted the demo reply once and discarded its request key. No real access was granted.")}catch{t===H&&(A("notice").textContent="Invalid or expired demo reply.")}};A("deny").onclick=()=>Ne("Request denied","No access was granted.");A("revoke").onclick=()=>Ne("Request cancelled","The demo workstation discarded its pending request key.");A("again").onclick=Io;Io();})();
+
+    </script>
+  </body>
+</html>

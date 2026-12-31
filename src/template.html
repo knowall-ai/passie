@@ -1,0 +1,460 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Passie · KnowAll AI</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --lime: #9dff0a;
+        --base: #020617;
+        --text: #f8fafc;
+        --muted: #a9bacf;
+        --card: #0f172a;
+        --line: #293750;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background:
+          radial-gradient(ellipse at 50% -35%, #20324b 0, transparent 60%),
+          var(--base);
+        color: var(--text);
+        min-height: 100svh;
+        font:
+          15px/1.45 Inter,
+          system-ui,
+          sans-serif;
+      }
+      main {
+        max-width: 454px;
+        margin: auto;
+        padding: 20px 21px 22px;
+      }
+      header,
+      .row,
+      button,
+      .head,
+      .stamp {
+        display: flex;
+        align-items: center;
+      }
+      header,
+      .row {
+        justify-content: space-between;
+      }
+      header {
+        padding-bottom: 17px;
+        border-bottom: 1px solid var(--line);
+      }
+      .logo {
+        font-size: 19px;
+        font-weight: 800;
+        letter-spacing: -0.8px;
+        gap: 9px;
+      }
+      .logo span {
+        color: var(--lime);
+      }
+      svg {
+        width: 20px;
+        height: 20px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.8;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        flex-shrink: 0;
+      }
+      .logo svg {
+        color: var(--lime);
+        width: 30px;
+        height: 30px;
+      }
+      .demo,
+      small {
+        font:
+          600 11px/1.4 "JetBrains Mono",
+          monospace;
+        letter-spacing: 1px;
+        text-transform: uppercase;
+      }
+      .demo {
+        border: 1px solid #475569;
+        padding: 4px 8px;
+        color: #cbd5e1;
+        border-radius: 6px;
+      }
+      .stamp {
+        margin-top: 26px;
+        color: var(--lime);
+        gap: 8px;
+      }
+      .stamp svg {
+        width: 16px;
+        height: 16px;
+      }
+      h1 {
+        font-size: 31px;
+        line-height: 1.14;
+        letter-spacing: -1.25px;
+        margin: 10px 0 11px;
+      }
+      p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 15px;
+      }
+      b {
+        color: var(--text);
+      }
+      .box {
+        padding: 0 17px;
+        background: var(--card);
+        border-radius: 16px;
+        border: 1px solid var(--line);
+        margin: 20px 0;
+      }
+      .head {
+        gap: 12px;
+      }
+      .device {
+        padding: 15px 0;
+        border-bottom: 1px solid var(--line);
+      }
+      .device svg {
+        background: #172033;
+        box-sizing: content-box;
+        padding: 10px;
+        border-radius: 12px;
+        color: #e2e8f0;
+        border: 1px solid var(--line);
+      }
+      .device b {
+        display: block;
+        font-size: 16px;
+        font-weight: 650;
+      }
+      .device p {
+        font-size: 13px;
+        margin-top: 1px;
+      }
+      .row {
+        gap: 9px;
+        margin: 13px 0;
+        color: var(--muted);
+        font-size: 14px;
+      }
+      .row b {
+        font-weight: 550;
+        text-align: right;
+        overflow-wrap: anywhere;
+        max-width: 65%;
+      }
+      .row .green {
+        color: var(--lime);
+      }
+      .small {
+        font:
+          13px/1.4 "JetBrains Mono",
+          monospace;
+      }
+      fieldset {
+        border: 0;
+        margin: 0;
+        padding: 0;
+      }
+      legend {
+        padding: 0;
+        margin-bottom: 10px;
+        font-weight: 600;
+      }
+      .segments {
+        display: flex;
+        gap: 8px;
+      }
+      .segments label {
+        flex: 1;
+        position: relative;
+      }
+      .segments input {
+        position: absolute;
+        inset: 0;
+        opacity: 0;
+        cursor: pointer;
+        width: 100%;
+        height: 100%;
+        margin: 0;
+      }
+      .segments span {
+        display: block;
+        padding: 12px;
+        text-align: center;
+        background: var(--card);
+        font-weight: 600;
+        font-size: 14px;
+        border: 1px solid #334155;
+        border-radius: 11px;
+      }
+      .segments input:checked + span {
+        color: var(--lime);
+        border-color: var(--lime);
+        background: #172716;
+      }
+      .segments input:focus-visible + span,
+      button:focus-visible {
+        outline: 3px solid #60a5fa;
+        outline-offset: 3px;
+      }
+      .explain {
+        display: flex;
+        align-items: flex-start;
+        gap: 9px;
+        margin: 16px 0 21px;
+        color: var(--muted);
+        font-size: 13px;
+        line-height: 1.5;
+      }
+      .explain svg {
+        width: 16px;
+        margin-top: 1px;
+      }
+      button {
+        justify-content: center;
+        gap: 9px;
+        font: inherit;
+        font-weight: 650;
+        width: 100%;
+        border: 0;
+        border-radius: 12px;
+        background: var(--lime);
+        color: #081107;
+        cursor: pointer;
+        min-height: 52px;
+      }
+      button:hover {
+        filter: brightness(1.08);
+      }
+      button.alt {
+        margin-top: 8px;
+        background: transparent;
+        color: #cbd5e1;
+        min-height: 44px;
+      }
+      button.revoke {
+        color: #fda4af;
+      }
+      footer {
+        color: #94a3b8;
+        text-align: center;
+        font-size: 12px;
+        margin: 10px 0;
+      }
+      .ticket {
+        margin: 22px 0 15px;
+        text-align: center;
+        background: #0a1820;
+        border: 1px solid #365640;
+        padding: 24px 0;
+        border-radius: 14px;
+      }
+      .ticket strong {
+        display: block;
+        font:
+          600 25px/1.5 "JetBrains Mono",
+          monospace;
+        letter-spacing: 3px;
+        color: var(--lime);
+        margin: 5px 0;
+      }
+      .ticket p {
+        font-size: 13px;
+      }
+      #notice {
+        text-align: center;
+        font-size: 13px;
+        margin-top: 8px;
+      }
+      [hidden] {
+        display: none !important;
+      }
+
+      #qr {
+        display: block;
+        width: min(100%, 310px) !important;
+        height: auto !important;
+        background: white;
+        border-radius: 14px;
+        margin: 18px auto;
+      }
+      #launch {
+        display: block;
+        color: var(--lime);
+        text-align: center;
+        margin: 15px 0;
+        padding: 5px;
+        font-weight: bold;
+      }
+      #handoff {
+        width: 100%;
+        resize: none;
+        padding: 12px;
+        font-size: 14px;
+        border: 1px solid var(--line);
+        background: var(--card);
+        border-radius: 12px;
+        display: block;
+        margin: 13px 0;
+        color: var(--muted);
+      }
+      #status,
+      #notice {
+        color: var(--lime);
+        font-size: 14px;
+        text-align: center;
+        margin-top: 10px;
+      }
+    </style>
+  </head>
+  <body>
+    <svg
+      width="0"
+      height="0"
+      style="position: absolute; visibility: hidden"
+      aria-hidden="true"
+    >
+      <defs>
+        <symbol id="shield" viewBox="0 0 24 24">
+          <path
+            d="M12 2 3.5 5.5v6Q4 18 12 22q8-4 8.5-10.5v-6zM8.5 12l2.5 2.5 5-5"
+          />
+        </symbol>
+        <symbol id="copy" viewBox="0 0 24 24">
+          <rect x="8" y="8" width="13" height="13" rx="2" />
+          <path d="M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h1" />
+        </symbol>
+      </defs>
+    </svg>
+    <main>
+      <header>
+        <div class="logo head">
+          <svg viewBox="0 0 32 32" aria-hidden="true">
+            <rect x="2" y="2" width="28" height="28" rx="8" />
+            <path stroke-width="2.8" d="M10 9v14m12-14-9 8m2-1 7 7" />
+          </svg>
+          <div>KnowAll<span>.ai</span></div>
+        </div>
+        <span class="demo">Demo</span>
+      </header>
+      <section id="start">
+        <div class="stamp">
+          <svg><use href="#shield" /></svg
+          ><small>Passie · Desktop request</small>
+        </div>
+        <h1>Approve on your phone</h1>
+        <p>
+          Scan this code or open the same request with a <b>passie:</b> link.
+          The demo simulates both devices in this tab.
+        </p>
+        <canvas id="qr" aria-label="Example Passie request QR code"></canvas>
+        <div class="row">Request code<b class="code small"></b></div>
+        <a id="launch">Open in Passie ↗</a>
+        <button id="simulate" disabled>Simulate phone scan</button>
+        <p id="status" role="status"></p>
+      </section>
+      <section id="request" hidden>
+        <div class="stamp">
+          <svg><use href="#shield" /></svg><small>Passie · Agent access</small>
+        </div>
+        <h1>Allow Codex access?</h1>
+        <p>
+          Codex wants to check the <b>Example Shop</b> order processor’s signer
+          settings before deployment.
+        </p>
+        <div class="box">
+          <div class="head device">
+            <svg viewBox="0 0 24 24">
+              <rect x="3" y="4" width="18" height="13" rx="2" />
+              <path d="M8 21h8m-4-4v4" />
+            </svg>
+            <div>
+              <b>Office workstation</b>
+              <p>Paired device · Codex</p>
+            </div>
+          </div>
+          <div class="row">Vault<b>Proton Pass · Example Shop</b></div>
+          <div class="row">Item<b>Order processor signer</b></div>
+          <div class="row">Permission<b class="green">Read one item</b></div>
+          <div class="row">
+            Match in chat<b class="small"><span class="code"></span></b>
+          </div>
+        </div>
+        <div class="row">Requested duration<b>1 hour</b></div>
+        <div class="explain">
+          <svg><use href="#shield" /></svg
+          ><span
+            >Check the device and request code. The reply must be used within
+            five minutes of the request. Only grant access to a device you
+            trust.</span
+          >
+        </div>
+        <button id="approve">
+          <svg><use href="#shield" /></svg
+          ><span id="label">Approve for 1 hour</span>
+        </button>
+        <button class="alt" id="deny">Deny request</button>
+      </section>
+      <section id="active" hidden>
+        <div class="stamp">
+          <svg><use href="#shield" /></svg><small>Passie · Agent access</small>
+        </div>
+        <h1>Access approved</h1>
+        <p>
+          Passie signed your decision and encrypted a fictional token for the
+          requesting workstation.
+        </p>
+        <div class="ticket">
+          <small>One-time reply</small><strong class="code"></strong>
+          <p>Example Shop · Read one item</p>
+        </div>
+        <button id="copyButton">
+          <svg><use href="#copy" /></svg>Copy encrypted reply
+        </button>
+        <p id="notice" role="status"></p>
+        <div class="explain">
+          In a live app, paste the encrypted reply into your original chat. Here
+          you can simulate the receiving workstation.
+        </div>
+        <label for="handoff">Workstation simulator</label>
+        <textarea
+          id="handoff"
+          spellcheck="false"
+          rows="3"
+          placeholder="Paste only the demo reply"
+          maxlength="4096"
+        ></textarea>
+        <button id="verify">Verify reply</button>
+        <button class="alt" id="transfer">Simulate paste</button>
+        <button class="alt revoke" id="revoke">Cancel request</button>
+      </section>
+      <section id="closed" hidden>
+        <div class="stamp"><small>Passie · Agent access</small></div>
+        <h1 id="result"></h1>
+        <p id="description"></p>
+        <br /><button id="again">Restart demo</button>
+      </section>
+      <footer>Interactive preview · No connection to Proton</footer>
+    </main>
+    <script>
+      /*BUNDLE*/
+    </script>
+  </body>
+</html>
