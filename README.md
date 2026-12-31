@@ -35,7 +35,7 @@ Imagine you’re away from your desk and Codex needs to check a setting before a
 1. Select **Simulate phone scan** or **Open in Passie**. Both open the same request.
 2. Match the request code and check the device, item and permission. Select **Approve for 1 hour** to continue, or **Deny request** to stop.
 3. Select **Copy encrypted reply**, paste it into the workstation simulator and select **Verify reply**. If your browser blocks clipboard access, select **Simulate paste**.
-4. Restart the demo and try the old reply again. The new request will reject it.
+4. To test replay protection, save the copied demo reply before verifying. Restart, approve a fresh request and paste the saved reply into the new verification field. Passie rejects it.
 
 The **five-minute** deadline to return a reply is enforced. The **one-hour** vault permission is illustrative. No real access is granted.
 
