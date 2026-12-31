@@ -188,11 +188,9 @@ async function main() {
     if (closing) return;
     closing = true;
     hide();
-    server.close();
-    server.closeAllConnections();
-    if (!(await manager.stop())) {
+    if (!(await server.shutdown())) {
       console.error(
-        "Revocation unconfirmed. Verify access directly in Proton.",
+        "Shutdown or revocation unconfirmed. Verify access directly in Proton.",
       );
       process.exitCode = 1;
     }

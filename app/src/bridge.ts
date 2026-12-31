@@ -61,11 +61,24 @@ function credential(json: string): Credential {
   return { origin: data.origin, token: data.token };
 }
 
+const statusKeys = new Set([
+  "agent",
+  "vault",
+  "role",
+  "durationSeconds",
+  "revoking",
+  "state",
+  "expiresAt",
+  "tokenExpiresAt",
+  "nonce",
+] satisfies (keyof Status)[]);
+
 function parseStatus(json: string): Status {
   if (json.length > 4096) throw Error("Invalid status");
   const s = JSON.parse(json);
   if (
     typeof s?.agent !== "string" ||
+    Object.keys(s).some((key) => !statusKeys.has(key as keyof Status)) ||
     !labelPattern.test(s.agent) ||
     typeof s.vault !== "string" ||
     !labelPattern.test(s.vault) ||
@@ -116,7 +129,9 @@ async function request(
 ): Promise<string> {
   const url = auth.origin + "/v1/" + action;
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 35000);
+  // The issuer can spend 15s on a grant and another 15s on recovery.
+  // This deadline covers the whole response, including a stalled body.
+  const timeout = setTimeout(() => controller.abort(), 35_000);
   try {
     // expo/fetch enforces redirect:error in native code on both platforms.
     const result = await fetch(url, {
@@ -134,7 +149,39 @@ async function request(
     if (result.status === 409 && nonce) throw new StaleStatus();
     if (result.status !== 200 || result.redirected || result.url !== url)
       throw Error("Rejected");
-    return await result.text();
+    const limit = action === "pair" ? 128 : 4096;
+    const length = result.headers.get("Content-Length");
+    if (length !== null && (!/^\d+$/.test(length) || Number(length) > limit))
+      throw Error("Invalid response length");
+    // Bound decoded bytes even when Content-Length is absent or inaccurate.
+    const reader = result.body?.getReader();
+    if (!reader) throw Error("Missing response body");
+    const bytes = new Uint8Array(limit);
+    let offset = 0;
+    const cancel = () => {
+      void reader.cancel().catch(() => {});
+    };
+    controller.signal.addEventListener("abort", cancel);
+    try {
+      while (!controller.signal.aborted) {
+        const { value, done } = await reader.read();
+        if (controller.signal.aborted) break;
+        if (done) return new TextDecoder().decode(bytes.subarray(0, offset));
+        if (value.byteLength > limit - offset) {
+          cancel();
+          throw Error("Response too large");
+        }
+        bytes.set(value, offset);
+        offset += value.byteLength;
+      }
+      throw Error("Response timed out");
+    } finally {
+      controller.signal.removeEventListener("abort", cancel);
+      reader.releaseLock();
+    }
+  } catch (error) {
+    controller.abort();
+    throw error;
   } finally {
     clearTimeout(timeout);
   }

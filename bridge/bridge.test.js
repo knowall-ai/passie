@@ -339,6 +339,11 @@ test("concurrency, stale nonce and shutdown cannot leave a successful grant open
 });
 
 async function setup(t) {
+  // Node runs after hooks in registration order. Close before temp cleanup.
+  let server;
+  t.after(async () => {
+    if (server) assert.equal(await server.shutdown(), true);
+  });
   const dir = temp(t);
   const key = join(dir, "key.pem");
   const cert = join(dir, "cert.pem");
@@ -385,13 +390,9 @@ async function setup(t) {
     expiry,
   );
   const invitation = randomKey();
-  const server = serve(cfg, app, invitation);
+  server = serve(cfg, app, invitation);
   server.listen(0, cfg.bind);
   await once(server, "listening");
-  t.after(async () => {
-    server.close();
-    await app.stop();
-  });
   function call(path, data, bearer = invitation) {
     const headers = {
       Host: new URL(cfg.origin).host,
@@ -425,8 +426,27 @@ async function setup(t) {
       request.end(data ? JSON.stringify(data) : undefined);
     });
   }
-  return { call, invitation, commands };
+  return { call, invitation, commands, server };
 }
+
+test("shutdown waits for the close event and drops an unfinished TLS handshake", async (t) => {
+  const { server } = await setup(t);
+  const client = require("node:net").connect(
+    server.address().port,
+    config.bind,
+  );
+  t.after(() => client.destroy());
+  await once(client, "connect");
+  let closed = false;
+  server.once("close", () => {
+    closed = true;
+  });
+  const stopping = server.shutdown();
+  assert.equal(stopping, server.shutdown());
+  assert.equal(await stopping, true);
+  assert.equal(closed, true);
+  assert.equal(server.listening, false);
+});
 
 test("an expired QR cannot pair even if the terminal is still visible", async (t) => {
   t.mock.timers.enable({ apis: ["Date"], now: Date.now() });

@@ -28,6 +28,7 @@ import {
   type Review,
 } from "../approval";
 import { AccountButton, ProfilePanel } from "../ProfilePanel";
+import { HistoryFull } from "../accessLog";
 import { AccessHistory } from "../AccessHistory";
 import { connectedOrigin } from "../bridge";
 import { LivePanel } from "../LivePanel";
@@ -90,8 +91,12 @@ export default function Passie() {
     setNotice("");
     try {
       await action();
-    } catch {
-      setNotice(reason);
+    } catch (error) {
+      setNotice(
+        error instanceof HistoryFull
+          ? "History full. Review outstanding grants in Proton Pass and record any revocations before trying again."
+          : reason,
+      );
     } finally {
       locking.current = false;
       setBusy(false);

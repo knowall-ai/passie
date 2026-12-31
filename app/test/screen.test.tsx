@@ -1,3 +1,4 @@
+import { ReadableStream } from "node:stream/web";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { Linking } from "react-native";
 import { randomBytes } from "node:crypto";
@@ -207,23 +208,22 @@ test("camera pairing requires reviewing origin, then live grant and revoke requi
       url,
       redirected: false,
       status: 200,
-      text: async () =>
-        JSON.stringify(
-          String(url).endsWith("/pair")
-            ? { token: randomBytes(32).toString("base64url") }
-            : {
-                agent: "example-agent",
-                tokenExpiresAt: 2099952000,
-                revoking: false,
-                vault: "Example",
-                role: "viewer",
-                durationSeconds: 60,
-                nonce: randomBytes(32).toString("base64url"),
-                state: granted ? "active" : "idle",
-                expiresAt: granted ? Math.floor(Date.now() / 1000) + 60 : null,
-              },
-        ),
-    } as Awaited<ReturnType<typeof fetch>>;
+      ...mockJson(
+        String(url).endsWith("/pair")
+          ? { token: randomBytes(32).toString("base64url") }
+          : {
+              agent: "example-agent",
+              tokenExpiresAt: 2099952000,
+              revoking: false,
+              vault: "Example",
+              role: "viewer",
+              durationSeconds: 60,
+              nonce: randomBytes(32).toString("base64url"),
+              state: granted ? "active" : "idle",
+              expiresAt: granted ? Math.floor(Date.now() / 1000) + 60 : null,
+            },
+      ),
+    } as unknown as Awaited<ReturnType<typeof fetch>>;
   });
   await render(<LivePanel id="personal" close={() => {}} />);
   await press("Scan bridge QR");
@@ -247,6 +247,18 @@ test("camera pairing requires reviewing origin, then live grant and revoke requi
   expect(authenticateAsync).toHaveBeenCalledTimes(3);
 });
 
+function mockJson(value: unknown) {
+  return {
+    headers: { get: () => null },
+    body: new ReadableStream({
+      start(controller) {
+        controller.enqueue(Buffer.from(JSON.stringify(value)));
+        controller.close();
+      },
+    }),
+  };
+}
+
 function statusResponse(
   state: "idle" | "active" | "uncertain",
   revoking = false,
@@ -258,19 +270,18 @@ function statusResponse(
         url,
         status: code,
         redirected: false,
-        text: async () =>
-          JSON.stringify({
-            state,
-            revoking,
-            agent: "test-agent",
-            vault: "Sample",
-            role: "viewer",
-            durationSeconds: 60,
-            nonce: randomBytes(32).toString("base64url"),
-            expiresAt:
-              state === "idle" ? null : Math.floor(Date.now() / 1000) - 1,
-          }),
-      }) as Awaited<ReturnType<typeof fetch>>,
+        ...mockJson({
+          state,
+          revoking,
+          agent: "test-agent",
+          vault: "Sample",
+          role: "viewer",
+          durationSeconds: 60,
+          nonce: randomBytes(32).toString("base64url"),
+          expiresAt:
+            state === "idle" ? null : Math.floor(Date.now() / 1000) - 1,
+        }),
+      }) as unknown as Awaited<ReturnType<typeof fetch>>,
   );
 }
 
@@ -344,9 +355,8 @@ test("first status failure retains the pairing and recovers without another invi
           url,
           status: 200,
           redirected: false,
-          text: async () =>
-            JSON.stringify({ token: randomBytes(32).toString("base64url") }),
-        }) as Awaited<ReturnType<typeof fetch>>,
+          ...mockJson({ token: randomBytes(32).toString("base64url") }),
+        }) as unknown as Awaited<ReturnType<typeof fetch>>,
     )
     .mockRejectedValueOnce(Error("timeout"));
   statusResponse("idle");

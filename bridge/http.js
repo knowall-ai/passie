@@ -111,6 +111,31 @@ function serve({ origin, tls }, manager, pairingKey, onPaired = () => {}) {
   server.maxConnections = 16;
   server.maxRequestsPerSocket = 1;
   server.setTimeout(35_000);
+  // Also track sockets that have connected but not completed TLS yet.
+  const sockets = new Set();
+  server.on("connection", (socket) => {
+    sockets.add(socket);
+    socket.once("close", () => sockets.delete(socket));
+  });
+  let shutdown;
+  server.shutdown = () => {
+    if (shutdown) return shutdown;
+    const closed = new Promise((resolve) => {
+      const timer = setTimeout(() => {
+        server.closeAllConnections();
+        for (const socket of sockets) socket.destroy();
+      }, 1000);
+      server.close((error) => {
+        clearTimeout(timer);
+        resolve(!error);
+      });
+    });
+    // Block mutations immediately, even while existing sockets drain.
+    shutdown = Promise.allSettled([closed, manager.stop()]).then((results) =>
+      results.every((result) => result.status === "fulfilled" && result.value),
+    );
+    return shutdown;
+  };
   return server;
 }
 

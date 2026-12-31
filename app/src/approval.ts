@@ -20,7 +20,7 @@ import {
   type Request,
 } from "@passie/protocol";
 
-import { appendDecision } from "./accessLog";
+import { appendDecision, checkHistorySpace } from "./accessLog";
 import { activate, profiles, storage, storageKey } from "./profiles";
 const deviceKey = (account: Account) => storageKey(account, "demo");
 const random = (length: number) => getRandomValues(new Uint8Array(length));
@@ -149,6 +149,7 @@ export async function confirm(
     return { kind: "practice" };
   }
   if (item.kind === "vault" && !decision) throw Error("Decision required");
+  if (item.kind === "vault") await checkHistorySpace(account, item.request.id);
   const result = await authenticateAsync({
     promptMessage:
       item.kind === "pair"

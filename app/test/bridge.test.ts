@@ -1,3 +1,4 @@
+import { ReadableStream } from "node:stream/web";
 import { randomBytes } from "node:crypto";
 import { fetch } from "expo/fetch";
 import { authenticateAsync } from "expo-local-authentication";
@@ -17,6 +18,18 @@ const auth = jest.mocked(authenticateAsync);
 const network = jest.mocked(fetch);
 const origin = "https://issuer.example.org:9443";
 const token = randomBytes(32).toString("base64url");
+function mockJson(value: unknown) {
+  return {
+    headers: { get: () => null },
+    body: new ReadableStream({
+      start(controller) {
+        controller.enqueue(Buffer.from(JSON.stringify(value)));
+        controller.close();
+      },
+    }),
+  };
+}
+
 function qr(host = origin, key = token) {
   return (
     "passie:bridge/v1." +
@@ -30,9 +43,9 @@ function pairReply(value = randomBytes(32).toString("base64url"), extra = {}) {
         url,
         status: 200,
         redirected: false,
-        text: async () => JSON.stringify({ token: value }),
+        ...mockJson({ token: value }),
         ...extra,
-      }) as Awaited<ReturnType<typeof fetch>>,
+      }) as unknown as Awaited<ReturnType<typeof fetch>>,
   );
   return value;
 }
@@ -54,9 +67,9 @@ function reply(state: Status["state"] = "idle", extra = {}, response = {}) {
         url,
         status: 200,
         redirected: false,
-        text: async () => JSON.stringify(data),
+        ...mockJson(data),
         ...response,
-      }) as Awaited<ReturnType<typeof fetch>>,
+      }) as unknown as Awaited<ReturnType<typeof fetch>>,
   );
   return data;
 }
@@ -151,6 +164,10 @@ test("reject invalid URLs, redirects, changed scope and invalid status", async (
   expect(await pending.connect()).toBe(true);
   reply("idle", {}, { redirected: true });
   await expect(refresh("personal")).rejects.toThrow();
+  reply("idle", { unexpected: true });
+  await expect(refresh("personal")).rejects.toThrow("Invalid bridge status");
+  reply("idle", { tokenExpiresAt: "unknown" });
+  expect((await refresh("personal")).status.tokenExpiresAt).toBeNull();
   reply("idle", { role: "editor" });
   await expect(refresh("personal")).rejects.toThrow();
   reply("idle", { durationSeconds: 901 });
@@ -213,4 +230,47 @@ test("a redeemed invitation is saved before any network refresh and survives fai
   );
   await expect(change(view, "revoke")).rejects.toThrow();
   expect(auth).toHaveBeenCalledTimes(1);
+});
+
+test("bound pairing and status bytes before buffering the whole body", async () => {
+  const invite = scanBridge(qr(), "personal");
+  pairReply(undefined, { headers: { get: () => "129" } });
+  await expect(invite.connect()).rejects.toThrow("Invalid response length");
+  expect(mockStore.size).toBe(0);
+  pairReply();
+  await invite.connect();
+  const cancel = jest.fn();
+  reply(
+    "idle",
+    {},
+    {
+      headers: { get: () => "4" },
+      body: new ReadableStream({
+        start(controller) {
+          controller.enqueue(new Uint8Array(4096));
+          controller.enqueue(new Uint8Array(1));
+        },
+        cancel,
+      }),
+    },
+  );
+  await expect(refresh("personal")).rejects.toThrow("Response too large");
+  expect(cancel).toHaveBeenCalledTimes(1);
+  expect(network.mock.calls.at(-1)?.[1]?.signal?.aborted).toBe(true);
+});
+
+test("deadline cancels a status stream stalled after headers", async () => {
+  pairReply();
+  await scanBridge(qr(), "personal").connect();
+  jest.useFakeTimers();
+  try {
+    const cancel = jest.fn();
+    reply("idle", {}, { body: new ReadableStream({ cancel }) });
+    const failure = expect(refresh("personal")).rejects.toThrow("Response timed out");
+    await jest.advanceTimersByTimeAsync(35_000);
+    await failure;
+    expect(cancel).toHaveBeenCalledTimes(1);
+  } finally {
+    jest.useRealTimers();
+  }
 });

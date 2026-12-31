@@ -126,6 +126,32 @@ export async function readAccessLog(account: string): Promise<AccessRecord[]> {
   return (await entries(account)).map((item) => item.record);
 }
 
+export class HistoryFull extends Error {}
+
+async function availableSlot(account: string, id: string) {
+  const rows = await entries(account);
+  if (rows.some((row) => row.record.id === id))
+    throw Error("Decision already recorded");
+  const unused = slots(account).find(
+    (slot) => !rows.some((row) => row.key === slot),
+  );
+  // A passed deadline is not proof that a grant has ended.
+  const key =
+    unused ??
+    rows
+      .reverse()
+      .find(({ record: r }) => !r.grantReportedAt || r.revocationReportedAt)
+      ?.key;
+  if (!key) throw new HistoryFull();
+  return key;
+}
+
+// Repeat the check inside the serialised write in case history changed during authentication.
+export async function checkHistorySpace(account: string, id: string) {
+  await queue;
+  await availableSlot(account, id);
+}
+
 export function appendDecision(
   account: string,
   request: Decision,
@@ -142,20 +168,7 @@ export function appendDecision(
       approved,
       decidedAt: Date.now(),
     });
-    const rows = await entries(account);
-    if (rows.some((row) => row.record.id === id))
-      throw Error("Decision already recorded");
-    const unused = slots(account).find(
-      (slot) => !rows.some((row) => row.key === slot),
-    );
-    // A passed deadline is not proof that a grant has ended.
-    const key =
-      unused ??
-      rows
-        .reverse()
-        .find(({ record: r }) => !r.grantReportedAt || r.revocationReportedAt)
-        ?.key;
-    if (!key) throw Error("History full. Review outstanding grants.");
+    const key = await availableSlot(account, id);
     await Store.setItemAsync(key, JSON.stringify(record), storage);
   });
 }

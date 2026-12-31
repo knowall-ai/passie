@@ -212,3 +212,30 @@ test("cancelled biometrics, changed profile and elapsed deadline fail closed", a
   jest.spyOn(Date, "now").mockReturnValue(Date.now() + 600000);
   await expect(confirm(item, "personal", "approve")).rejects.toThrow();
 });
+
+test("full history blocks before authentication and leaves the request usable", async () => {
+  const {
+    appendDecision,
+    historyLimit,
+    reportAccess,
+  } = require("../src/accessLog");
+  const account = "personal";
+  const { desktop, phone } = await pair(account);
+  const link = createVaultRequest(desktop, phone, randomBytes, scope);
+  const item = await review(link, account);
+  for (let i = 0; i < historyLimit; i++) {
+    const id = "test-" + i;
+    await appendDecision(account, {
+      ...scope,
+      id,
+      approved: true,
+      minutes: 60,
+    });
+    await reportAccess(account, id, "grant");
+  }
+  auth.mockClear();
+  await expect(confirm(item, account, "approve")).rejects.toThrow();
+  expect(auth).not.toHaveBeenCalled();
+  await reportAccess(account, "test-0", "revoke");
+  expect((await confirm(item, account, "approve"))?.kind).toBe("decision");
+});
