@@ -11,13 +11,7 @@ import {
   verifyReply,
   type Account,
 } from "@passie/protocol";
-import {
-  confirm,
-  forget,
-  openProfile,
-  practice,
-  review,
-} from "../src/approval";
+import { confirm, forget, openProfile, review } from "../src/approval";
 
 import { addProfile, profiles, removeProfile } from "../src/profiles";
 const mockStore = new Map<string, string>();
@@ -132,11 +126,14 @@ test("request expiring during biometric check cannot produce a reply", async () 
   await expect(confirm(item, "personal")).rejects.toThrow();
 });
 
-test("practice uses disposable keys, verifies locally and cannot export an approval", async () => {
-  const item = practice("knowall");
-  await expect(confirm(item, "knowall")).resolves.toEqual({ kind: "practice" });
-  expect(mockStore.size).toBe(0);
-  expect(auth).not.toHaveBeenCalled();
+test("example requests always require biometric approval", async () => {
+  const { pending } = await pair("personal");
+  const request = await review(pending.link, "personal");
+  auth.mockResolvedValueOnce({ success: false, error: "user_cancel" });
+  await expect(confirm(request, "personal")).resolves.toBeNull();
+  expect(auth).toHaveBeenLastCalledWith(
+    expect.objectContaining({ promptMessage: "Approve personal example read" }),
+  );
 });
 
 test("migrates old pairings, allows new profiles and protects existing keys", async () => {

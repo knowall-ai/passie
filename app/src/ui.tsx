@@ -91,7 +91,7 @@ export function Avatar({
   );
 }
 
-export function Header({ badge }: { badge?: "DEMO" | "LIVE" }) {
+export function Header({ badge }: { badge?: "LIVE" }) {
   return (
     <View style={s.row}>
       <Image

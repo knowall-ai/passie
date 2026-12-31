@@ -53,7 +53,7 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-test("profile selection, decline and complete practice without biometrics", async () => {
+test("new profiles open directly on pairing with no practice mode", async () => {
   await render(<Passie />);
   expect(
     screen.getByText("Passie v" + expo.version, { exact: false }),
@@ -65,14 +65,11 @@ test("profile selection, decline and complete practice without biometrics", asyn
     "studio-a",
   );
   await press("Create account");
-  await press("Open demo");
-  await press("Try a practice request");
-  expect(screen.getByText("studio-a")).toBeTruthy();
-  expect(screen.queryByText("Switch account")).toBeNull();
-  await press("Decline");
-  await press("Try a practice request");
-  await press("Approve practice request");
-  expect(await screen.findByText("Practice complete")).toBeTruthy();
+  expect(await screen.findByText("Pair your workstation")).toBeTruthy();
+  expect(
+    screen.getByText("node index.js pair --profile studio-a"),
+  ).toBeTruthy();
+  expect(screen.queryByText(/demo|practice/i)).toBeNull();
   expect(authenticateAsync).not.toHaveBeenCalled();
 }, 20000);
 
@@ -167,7 +164,6 @@ test("opening a pairing link stops at explicit review", async () => {
 
 test("permission denial and malformed clipboard content produce safe guidance", async () => {
   await render(<Passie />);
-  await press("Open demo");
   await press("Scan QR code");
   expect(await screen.findByText(/Enable camera access/)).toBeTruthy();
   await press("Paste Passie link");

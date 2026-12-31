@@ -7,13 +7,11 @@ import {
   type VaultDecision,
   type VaultRequest,
   approveRequest,
-  createRequest,
   fingerprint,
   generateIdentity,
   inspectRequest,
   pairingResponse,
   parsePairing,
-  verifyReply,
   type Account,
   type Identity,
   type Pairing,
@@ -34,13 +32,11 @@ export type Profile = { account: Account; desktopCode?: string };
 export type Review =
   | { kind: "vault"; link: string; request: VaultRequest }
   | { kind: "pair"; link: string; peer: Pairing }
-  | { kind: "request"; link: string; request: Request }
-  | { kind: "practice"; request: Request; verify: () => boolean };
+  | { kind: "request"; link: string; request: Request };
 export type Receipt =
   | { kind: "decision"; text: string; expiresAt: number; approved: boolean }
   | { kind: "pair"; text: string; code: string }
-  | { kind: "reply"; text: string; expiresAt: number }
-  | { kind: "practice" };
+  | { kind: "reply"; text: string; expiresAt: number };
 
 // Only display public pairing metadata. Load the phone key from SecureStore on demand.
 async function load(account: Account): Promise<Device | null> {
@@ -105,49 +101,11 @@ export async function review(input: string, account: Account): Promise<Review> {
   throw Error("Wrong device");
 }
 
-// Separate disposable identities. Practice cannot access a paired phone key or export a reply.
-export function practice(account: Account): Review {
-  const phone = generateIdentity(random);
-  const desktop = generateIdentity(random);
-  const pending = createRequest(desktop, phone.publicKey, random, account);
-  const request = inspectRequest(
-    pending.link,
-    desktop.publicKey,
-    phone.publicKey,
-    account,
-  );
-  return {
-    kind: "practice",
-    request,
-    verify() {
-      const text = approveRequest(
-        pending.link,
-        desktop.publicKey,
-        phone,
-        random,
-        account,
-      );
-      return verifyReply(
-        pending,
-        text,
-        desktop.publicKey,
-        phone.publicKey,
-        account,
-      );
-    },
-  };
-}
-
 export async function confirm(
   item: Review,
   account: Account,
   decision?: VaultDecision,
 ): Promise<Receipt | null> {
-  if (item.kind === "practice") {
-    if (account !== item.request.account || !item.verify())
-      throw Error("Practice failed");
-    return { kind: "practice" };
-  }
   if (item.kind === "vault" && !decision) throw Error("Decision required");
   if (item.kind === "vault") await checkHistorySpace(account, item.request.id);
   const result = await authenticateAsync({
@@ -158,7 +116,7 @@ export async function confirm(
           ? (decision === "approve" ? "Approve " : "Decline ") +
             account +
             " vault request"
-          : "Approve " + account + " demo read",
+          : "Approve " + account + " example read",
     disableDeviceFallback: true,
     fallbackLabel: "",
     biometricsSecurityLevel: "strong",

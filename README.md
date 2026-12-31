@@ -31,11 +31,11 @@ Passie does not log in to Proton or deliver tokens. The app records up to 24 loc
 
 ## Paired demo
 
-1. Set up the [React Native app](app/README.md) and [workstation CLI](cli/README.md). Choose **Open demo** and use the same profile identifier on both devices. Pair each profile once, checking both device fingerprints over a trusted channel.
+1. Set up the [React Native app](app/README.md) and [workstation CLI](cli/README.md). Use the same profile identifier on both devices. Pair each profile once, checking both device fingerprints over a trusted channel.
 2. Ask for a demo read on the workstation. Scan the QR, open the `passie:request/` link, or paste it into the app. Review the account, device, item and deadline before confirming with biometrics.
 3. Copy the encrypted `passie:reply/` back to the original chat or CLI prompt. The workstation verifies it once. If you decline, cancel the pending request on the workstation.
 
-Switching between profiles keeps each pairing intact. Passie remembers the last profile and rejects requests for the other one. The phone can also run a practice request on its own. No relay, web service or background listener is required.
+Switching between profiles keeps each pairing intact. Passie remembers the last profile and rejects requests for the other one. No relay, web service or background listener is required.
 
 ## Try the demo
 

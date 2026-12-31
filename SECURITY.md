@@ -42,4 +42,4 @@ The [paired demo](cli/README.md) uses a separate format. Each profile pins one w
 
 The mobile client keeps profile pairings in Expo SecureStore and checks biometrics for pairing and approval. This is an app-level check. The CLI stores disposable signing keys and pending state unencrypted under the current OS user. A compromised host, malicious update or restored backup can undermine these protections. Keep the demo separate from real provider credentials.
 
-The paired demo uses local named profiles. A signed request binds the selected profile to both devices. The CLI checks an encrypted response against that pending request and consumes it once. The phone’s practice mode never generates a response for the CLI. Forget a lost device on each side separately. The demo has no remote revocation service.
+The paired demo uses local named profiles. A signed request binds the selected profile to both devices. The CLI checks an encrypted response against that pending request and consumes it once. Forget a lost device on each side separately. The demo has no remote revocation service.

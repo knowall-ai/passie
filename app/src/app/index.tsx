@@ -21,7 +21,6 @@ import {
   confirm,
   forget,
   openProfile,
-  practice,
   review,
   type Profile,
   type Receipt,
@@ -39,19 +38,13 @@ const build =
   Constants.platform?.ios?.buildNumber;
 
 type Screen =
-  | { kind: "home" | "profiles" | "live" | "demo" | "scan" | "forget" }
+  | { kind: "home" | "profiles" | "live" | "scan" | "forget" }
   | { kind: "review"; item: Review }
   | { kind: "receipt"; receipt: Receipt };
 
 export default function Passie() {
   const [profile, setProfile] = useState<Profile>();
   const [screen, setScreen] = useState<Screen>({ kind: "home" });
-  const demo =
-    screen.kind === "demo" ||
-    (screen.kind === "review" &&
-      ["practice", "request"].includes(screen.item.kind)) ||
-    (screen.kind === "receipt" &&
-      ["practice", "reply"].includes(screen.receipt.kind));
   const [legacy, setLegacy] = useState<string>();
   useEffect(() => {
     let alive = true;
@@ -129,11 +122,7 @@ export default function Passie() {
   }
   const handleLink = useEffectEvent((url: string) => {
     // Never switch a request in the middle of review or biometric confirmation.
-    if (
-      (screen.kind === "home" || screen.kind === "demo") &&
-      isApprovalLink(url)
-    )
-      inspect(url);
+    if (screen.kind === "home" && isApprovalLink(url)) inspect(url);
   });
 
   useEffect(() => {
@@ -176,10 +165,6 @@ export default function Passie() {
   const clock = expired
     ? "Expired"
     : Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
-
-  function returnToDemo() {
-    show({ kind: demo ? "demo" : "home" });
-  }
 
   function render({ account, desktopCode }: Profile) {
     const label = account;
@@ -256,13 +241,6 @@ export default function Passie() {
               onPress={() => show({ kind: "forget" })}
             />
           )}
-          <View style={s.card}>
-            <Text style={s.bold}>Offline demo</Text>
-            <Text style={s.body}>
-              Practise approving fictional requests without connecting a vault.
-            </Text>
-            <Button title="Open demo" onPress={() => show({ kind: "demo" })} />
-          </View>
         </>
       );
     if (screen.kind === "scan")
@@ -288,7 +266,7 @@ export default function Passie() {
               />
             </View>
           )}
-          <Button title="Cancel" onPress={returnToDemo} />
+          <Button title="Cancel" onPress={close} />
         </>
       );
 
@@ -306,11 +284,11 @@ export default function Passie() {
               run(async () => {
                 await forget(account);
                 setProfile(await openProfile(account));
-                returnToDemo();
+                close();
               })
             }
           />
-          <Button title="Cancel" variant="quiet" onPress={returnToDemo} />
+          <Button title="Cancel" variant="quiet" onPress={close} />
         </>
       );
 
@@ -366,20 +344,20 @@ export default function Passie() {
           </>
         );
       }
-      const test = item.kind === "practice";
       const pair = item.kind === "pair";
       return (
         <>
           <Heading title={pair ? "Pair workstation?" : "Review request"}>
-            {test
-              ? "Practice on this phone with a fictional request. No biometrics or paired keys are used."
-              : "Check the code directly on your workstation. Decline if any character differs."}
+            Check the code directly on your workstation. Decline if any
+            character differs.
+            {!pair &&
+              " This example uses fictional data and grants no vault access."}
           </Heading>
           <View style={s.card}>
             <View style={s.row}>
               <Icon name="desktop" />
               <Text style={s.bold}>
-                {pair ? "Agent workstation" : item.request.name}
+                {pair ? "Agent workstation" : "Paired workstation"}
               </Text>
             </View>
             <Row title="Passie profile" value={label} />
@@ -405,13 +383,7 @@ export default function Passie() {
             <Button
               variant="primary"
               disabled={expired}
-              title={
-                pair
-                  ? "Codes match · Pair"
-                  : test
-                    ? "Approve practice request"
-                    : "Approve demo read"
-              }
+              title={pair ? "Codes match · Pair" : "Approve example read"}
               onPress={() =>
                 run(async () => {
                   const receipt = await confirm(item, account);
@@ -427,14 +399,10 @@ export default function Passie() {
                 }, "Unable to approve. Check the deadline or start a new request.")
               }
             />
-            <Button
-              title={expired ? "Close" : "Decline"}
-              onPress={returnToDemo}
-            />
-            {!pair && !test && (
+            <Button title={expired ? "Close" : "Decline"} onPress={close} />
+            {!pair && (
               <Text style={s.small}>
-                Declining sends nothing. Cancel the pending demo in the CLI. To
-                revoke real access open Proton Pass.
+                Declining sends nothing. Cancel the pending request in the CLI.
               </Text>
             )}
           </View>
@@ -444,16 +412,6 @@ export default function Passie() {
 
     if (screen.kind === "receipt") {
       const { receipt } = screen;
-      if (receipt.kind === "practice")
-        return (
-          <>
-            <Heading title="Practice complete">
-              The simulated workstation decrypted and verified your signed reply
-              on this phone. No data left the app.
-            </Heading>
-            <Button title="Done" variant="primary" onPress={returnToDemo} />
-          </>
-        );
       const pair = receipt.kind === "pair";
       return (
         <>
@@ -472,7 +430,7 @@ export default function Passie() {
               ? "Paste the pairing response into the waiting terminal, then enter the phone fingerprint below."
               : receipt.kind === "decision"
                 ? "Copy the signed receipt into the original chat before the deadline. It contains no token and grants no access. Open the request in Access history for the Proton Pass steps."
-                : "Paste the encrypted reply into the original chat or workstation prompt before time runs out."}
+                : "This example reply grants no access. Paste it into the original workstation prompt before time runs out."}
           </Heading>
           <View style={s.card}>
             <Row title="Passie profile" value={label} />
@@ -509,81 +467,13 @@ export default function Passie() {
                 }, "Unable to copy. Check the deadline and clipboard permissions.")
               }
             />
-            <Button title="Done" variant="quiet" onPress={returnToDemo} />
+            <Button title="Done" variant="quiet" onPress={close} />
           </View>
         </>
       );
     }
 
-    return (
-      <>
-        <Heading
-          title={desktopCode ? "Ready for requests" : "Pair your workstation"}
-        >
-          {desktopCode
-            ? "Scan a request or paste the link your agent sent you."
-            : "Start pairing in the Passie CLI, then scan the code or paste the pairing link."}
-        </Heading>
-        <View style={s.card}>
-          <View style={s.row}>
-            <Icon name="desktop" />
-            <Text style={s.bold}>
-              {label} ·{" "}
-              {desktopCode ? "Paired workstation" : "No device paired"}
-            </Text>
-          </View>
-          {desktopCode ? (
-            <Code title="Workstation fingerprint" value={desktopCode} />
-          ) : (
-            <Text style={s.small}>In the CLI folder, run</Text>
-          )}
-          {!desktopCode && (
-            <Text selectable style={[s.code, { fontSize: 15 }]}>
-              node index.js pair --profile {account}
-            </Text>
-          )}
-        </View>
-        <View style={s.stack}>
-          <Button
-            title="Scan QR code"
-            icon="scan"
-            variant="primary"
-            onPress={() =>
-              run(async () => {
-                const granted =
-                  permission?.granted || (await requestCamera()).granted;
-                if (granted) show({ kind: "scan" });
-                else
-                  setNotice(
-                    "Enable camera access in device settings or paste a link instead.",
-                  );
-              })
-            }
-          />
-          <Button
-            title="Paste Passie link"
-            icon="paste"
-            onPress={() => inspect(Clipboard.getStringAsync())}
-          />
-          <Button
-            title="Try a practice request"
-            icon="arrow"
-            variant="quiet"
-            onPress={() =>
-              run(async () => show({ kind: "review", item: practice(account) }))
-            }
-          />
-          <Button title="Back" onPress={close} />
-          {desktopCode && (
-            <Button
-              title="Forget workstation"
-              variant="quiet"
-              onPress={() => show({ kind: "forget" })}
-            />
-          )}
-        </View>
-      </>
-    );
+    return null;
   }
 
   return (
@@ -593,9 +483,7 @@ export default function Passie() {
         ref={scroll}
         contentContainerStyle={s.content}
       >
-        <Header
-          badge={demo ? "DEMO" : screen.kind === "live" ? "LIVE" : undefined}
-        />
+        <Header badge={screen.kind === "live" ? "LIVE" : undefined} />
         {notice && (
           <Text accessibilityRole="alert" style={s.error}>
             {notice}
@@ -607,9 +495,7 @@ export default function Passie() {
         </View>
         <View style={{ marginTop: "auto", gap: 5 }}>
           <Text style={[s.small, { textAlign: "center" }]}>
-            {demo
-              ? "Offline demo · No real vault access"
-              : "Never share keys or pairing QR codes."}
+            Never share keys or pairing QR codes.
           </Text>
           <Text style={[s.small, { textAlign: "center", fontSize: 12 }]}>
             Passie v{expo.version}
