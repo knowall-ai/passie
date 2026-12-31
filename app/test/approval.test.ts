@@ -223,7 +223,9 @@ test("full history blocks before authentication and leaves the request usable", 
   for (let i = 0; i < historyLimit; i++) {
     const id = "test-" + i;
     await appendDecision(account, {
-      ...scope,
+      agent: scope.agent,
+      vault: scope.vault,
+      purpose: scope.purpose,
       id,
       approved: true,
       minutes: 60,
@@ -235,4 +237,26 @@ test("full history blocks before authentication and leaves the request usable", 
   expect(auth).not.toHaveBeenCalled();
   await reportAccess(account, "test-0", "revoke");
   expect((await confirm(item, account, "approve"))?.kind).toBe("decision");
+});
+
+test("failed history storage releases only the pending request for retry", async () => {
+  const account = "personal";
+  const { desktop, phone } = await pair(account);
+  const link = createVaultRequest(desktop, phone, randomBytes, scope);
+  const save = mockStore.set.bind(mockStore);
+  let fail = true;
+  jest.spyOn(mockStore, "set").mockImplementation((key, value) => {
+    if (fail && key.startsWith("passie.history.")) {
+      fail = false;
+      throw Error("History unavailable");
+    }
+    return save(key, value);
+  });
+  const item = await review(link, account);
+  await expect(confirm(item, account, "approve")).rejects.toThrow(
+    "History unavailable",
+  );
+  const retry = await review(link, account);
+  expect((await confirm(retry, account, "decline"))?.kind).toBe("decision");
+  await expect(review(link, account)).rejects.toThrow();
 });

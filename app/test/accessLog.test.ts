@@ -62,8 +62,10 @@ test("keeps only whitelisted metadata and removes only the chosen profile", asyn
     privateKey: "fixture-key",
     grantReportedAt: 1,
   };
+  await expect(appendDecision("studio", untrusted)).rejects.toThrow("Invalid decision fields");
+  expect(mockStorage.size).toBe(0);
   await Promise.all([
-    appendDecision("studio", untrusted),
+    appendDecision("studio", request),
     appendDecision("home", { ...request, approved: false }),
   ]);
   expect(JSON.stringify([...mockStorage])).not.toMatch(

@@ -171,19 +171,28 @@ export async function confirm(
     (entry) => entry.expiresAt > Date.now() / 1000,
   );
   if (device.used.length >= 16) throw Error("Too many active requests");
+  const previous = JSON.stringify(device);
   device.used.push({ id: request.id, expiresAt: request.expiresAt });
-  await Store.setItemAsync(deviceKey(account), JSON.stringify(device), storage);
+  const reserved = JSON.stringify(device);
+  await Store.setItemAsync(deviceKey(account), reserved, storage);
   if (checked.kind === "vault") {
     const { id, agent, vault, purpose, durationMinutes } = checked.request;
     const approved = decision === "approve";
-    await appendDecision(account, {
-      id,
-      agent,
-      vault,
-      purpose,
-      minutes: durationMinutes,
-      approved,
-    });
+    try {
+      await appendDecision(account, {
+        id,
+        agent,
+        vault,
+        purpose,
+        minutes: durationMinutes,
+        approved,
+      });
+    } catch (err) {
+      // No receipt was released. Undo only this reservation, never a newer pairing.
+      if ((await Store.getItemAsync(deviceKey(account))) === reserved)
+        await Store.setItemAsync(deviceKey(account), previous, storage);
+      throw err;
+    }
     return { kind: "decision", text, approved, expiresAt: request.expiresAt };
   }
   return { kind: "reply", text, expiresAt: request.expiresAt };

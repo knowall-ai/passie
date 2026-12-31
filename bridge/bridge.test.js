@@ -449,8 +449,9 @@ test("shutdown waits for the close event and drops an unfinished TLS handshake",
 });
 
 test("an expired QR cannot pair even if the terminal is still visible", async (t) => {
-  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+  // Let OpenSSL generate and validate the certificate before freezing time.
   const { call } = await setup(t);
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
   t.mock.timers.tick(60_000);
   assert.equal((await call("/v1/pair")).code, 401);
 });

@@ -157,7 +157,12 @@ export function appendDecision(
   request: Decision,
 ): Promise<void> {
   return change(account, async () => {
-    // Whitelist fields even if the caller passes a larger request object.
+    const fields = ["id", "agent", "vault", "purpose", "minutes", "approved"];
+    if (
+      Reflect.ownKeys(request).length !== fields.length ||
+      !fields.every((key) => Object.hasOwn(request, key))
+    )
+      throw Error("Invalid decision fields");
     const { id, agent, vault, purpose, minutes, approved } = request;
     const record = checked({
       id,
