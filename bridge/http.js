@@ -60,7 +60,7 @@ function serve({ origin, tls }, manager, pairingKey, onPaired = () => {}) {
         onPaired();
         return send(200, { token });
       }
-      return send(200, manager.status());
+      return send(200, await manager.readStatus());
     }
     if (
       request.method !== "POST" ||

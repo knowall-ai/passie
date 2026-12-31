@@ -4,7 +4,13 @@ const { isIPv4 } = require("node:net");
 const { X509Certificate } = require("node:crypto");
 const { once } = require("node:events");
 const qr = require("qrcode");
-const { issuer, journal, proton, randomKey } = require("./issuer");
+const {
+  issuer,
+  journal,
+  proton,
+  randomKey,
+  expiryLookup,
+} = require("./issuer");
 const { serve, pairingWindow } = require("./http");
 
 function privateFile(path) {
@@ -91,14 +97,24 @@ function load(path) {
 }
 
 function loadTls(config) {
+  // Require a DNS origin for the phone. Apply this after recovery so an old
+  // IP-based configuration can still revoke outstanding grants.
+  const host = config.hostname;
+  const suffix = host.split(".").at(-1);
+  if (
+    !host.includes(".") ||
+    (!/^[a-z]{2,63}$/.test(suffix) && !suffix.startsWith("xn--")) ||
+    /^(local|localhost|internal|lan|home|arpa|onion|invalid|test|example)$/.test(
+      suffix,
+    )
+  )
+    throw Error();
   const tls = {
     cert: fs.readFileSync(config.cert),
     key: privateFile(config.key),
   };
   const certificate = new X509Certificate(tls.cert);
-  const host = config.hostname;
-  if (!(isIPv4(host) ? certificate.checkIP(host) : certificate.checkHost(host)))
-    throw Error();
+  if (!certificate.checkHost(host, { subject: "never" })) throw Error();
   if (
     Date.now() < Date.parse(certificate.validFrom) ||
     Date.now() >= Date.parse(certificate.validTo)
@@ -109,10 +125,8 @@ function loadTls(config) {
 
 function confirmRevoked(store) {
   // Local operator only, after verifying removal directly in Proton.
-  // Normal, confirmed grants must follow the automatic recovery path.
   try {
-    if (store.pending === null || store.confirmed) throw Error();
-    store.clear();
+    store.acknowledgeRemoval();
   } finally {
     store.close();
   }
@@ -137,8 +151,12 @@ async function main() {
     console.log("Owner confirmation recorded. No provider action performed.");
     return;
   }
-  const manager = issuer(config, store, proton(config), (message) =>
-    console.error(message),
+  const manager = issuer(
+    config,
+    store,
+    proton(config),
+    (message) => console.error(message),
+    expiryLookup(config),
   );
   // A broken or expired TLS setup must not prevent recovery of an existing grant.
   await manager.recover();

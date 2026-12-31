@@ -7,7 +7,14 @@ const { tmpdir } = require("node:os");
 const { join } = require("node:path");
 const https = require("node:https");
 const { validate, load, loadTls, confirmRevoked } = require("./index");
-const { issuer, journal, proton, randomKey } = require("./issuer");
+const {
+  issuer,
+  journal,
+  proton,
+  randomKey,
+  expiryLookup,
+  agentExpiry,
+} = require("./issuer");
 const { serve } = require("./http");
 
 const config = {
@@ -17,7 +24,7 @@ const config = {
   durationSeconds: 60,
   passCli: "/bin/false",
   bind: "127.0.0.1",
-  origin: "https://127.0.0.1:9443",
+  origin: "https://issuer.example.org:9443",
   key: "/tmp/fictional.key",
   cert: "/tmp/fictional.crt",
 };
@@ -80,6 +87,97 @@ test("pass-cli receives only local parameters, fixed subcommands and viewer", as
   ]);
 });
 
+const sampleAgent = {
+  name: config.agent,
+  expire_time: 2_000_000_000,
+  pat_id: "private-id",
+};
+const otherAgent = {
+  name: "Other",
+  expire_time: 1_930_000_000,
+  token: "private-token",
+};
+
+test("only one exact agent name with a Unix expiry can yield a date", () => {
+  assert.equal(
+    agentExpiry(JSON.stringify([otherAgent, sampleAgent]), config.agent),
+    sampleAgent.expire_time,
+  );
+  assert.equal(agentExpiry("unreadable", config.agent), null);
+  for (const data of [
+    null,
+    {},
+    [null],
+    [otherAgent],
+    [sampleAgent, sampleAgent],
+    [sampleAgent, { name: config.agent }],
+    [{ ...sampleAgent, name: config.agent.toLowerCase() }],
+    ...[null, "2000000000", 0, -1, 0.5, 2_000_000_000_000].map(
+      (expire_time) => [{ ...sampleAgent, expire_time }],
+    ),
+  ])
+    assert.equal(agentExpiry(JSON.stringify(data), config.agent), null);
+});
+
+test("status work is bounded, coalesced, cancelled for grants and never awaited for revocation", async () => {
+  let count = 0,
+    cancelled = false,
+    finish;
+  const expiry = expiryLookup(config, (program, args, options, done) => {
+    count++;
+    assert.equal(program, config.passCli);
+    assert.deepEqual(args, ["agent", "list", "--output", "json"]);
+    assert.equal(options.timeout, 3000);
+    assert.equal(options.maxBuffer, 65536);
+    assert.equal(options.shell, false);
+    assert.equal(options.env.PROTON_PASS_PERSONAL_ACCESS_TOKEN, undefined);
+    finish = done;
+    return {
+      kill: () => {
+        cancelled = true;
+      },
+    };
+  });
+  const app = issuer(
+    config,
+    journal(":memory:", config),
+    async () => {},
+    undefined,
+    expiry,
+  );
+  const first = app.readStatus();
+  const second = app.readStatus();
+  assert.equal(count, 1);
+  assert.equal(await app.mutate("grant", app.status().nonce), 200);
+  assert.equal(cancelled, true);
+  assert.equal(await app.mutate("revoke", app.status().nonce), 200);
+  finish(Error("private-error"), JSON.stringify([sampleAgent]));
+  for (const result of await Promise.all([first, second, app.readStatus()])) {
+    assert.equal(result.tokenExpiresAt, null);
+    assert.equal(result.state, "idle");
+    assert.ok(!JSON.stringify(result).includes("private"));
+  }
+  assert.equal(count, 1);
+  await app.stop();
+});
+
+test("cached expiry becomes unknown until refreshed, even after lookup failure", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: 1800000000000 });
+  let count = 0;
+  const expiry = expiryLookup(config, (_program, _args, _options, done) => {
+    if (++count > 1) throw Error("unavailable");
+    done(null, JSON.stringify([sampleAgent]));
+    return {};
+  });
+  await expiry.refresh();
+  assert.equal(expiry.cached(), sampleAgent.expire_time);
+  t.mock.timers.tick(30_000);
+  assert.equal(expiry.cached(), null);
+  await expiry.refresh();
+  assert.equal(expiry.cached(), null);
+  assert.equal(count, 2);
+});
+
 test("crash recovery locks the target and revokes before accepting grants", async (t) => {
   const file = join(temp(t), "test.sqlite");
   const first = journal(file, config);
@@ -117,6 +215,32 @@ test("cannot grant without a durable record", async () => {
   assert.equal(await app.mutate("grant", app.status().nonce), 503);
   assert.equal(count, 0);
   await app.stop();
+});
+
+test("local confirmation can recover a stuck confirmed grant only after a failed revoke", async (t) => {
+  const file = join(temp(t), "test.sqlite");
+  const offline = async (operation) => {
+    if (operation === "revoke") throw Error("Agent already deleted");
+  };
+  const app = issuer(config, journal(file, config), offline);
+  assert.equal(await app.mutate("grant", app.status().nonce), 200);
+  assert.equal(await app.stop(), false);
+  assert.throws(() => journal(file, { ...config, agent: "Other" }));
+  const next = issuer(config, journal(file, config), offline);
+  await next.recover();
+  assert.equal(next.status().state, "uncertain");
+  assert.equal(next.status().revoking, false);
+  assert.equal(await next.mutate("grant", next.status().nonce), 409);
+  assert.throws(() => journal(file, config));
+  assert.equal(await next.stop(), false);
+  confirmRevoked(journal(file, config));
+  assert.throws(() => confirmRevoked(journal(file, config)));
+  const restored = journal(file, { ...config, agent: "Replacement" });
+  assert.equal(restored.pending, null);
+  // A previous failure never authorises clearing a fresh grant.
+  restored.record(2000000000);
+  restored.confirm();
+  assert.throws(() => confirmRevoked(restored));
 });
 
 test("ambiguous grant stays blocked even after a successful retry and restart", async (t) => {
@@ -171,9 +295,11 @@ test("failed revoke after a confirmed grant returns to idle on successful retry"
 test("deadline cannot be extended and automatic revocation rotates nonce", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 1800000000000 });
   const calls = [];
-  const app = issuer(config, journal(":memory:", config), async (op) =>
-    calls.push(op),
-  );
+  const revoke = Promise.withResolvers();
+  const app = issuer(config, journal(":memory:", config), async (op) => {
+    calls.push(op);
+    if (op === "revoke") await revoke.promise;
+  });
   const nonce = app.status().nonce;
   assert.equal(await app.mutate("grant", nonce), 200);
   t.mock.timers.tick(50_000);
@@ -181,9 +307,14 @@ test("deadline cannot be extended and automatic revocation rotates nonce", async
   assert.equal(await app.mutate("grant", next), 409);
   assert.equal(await app.mutate("revoke", nonce), 409);
   assert.equal(app.status().expiresAt, 1800000060);
+  assert.equal(app.status().revoking, false);
   t.mock.timers.tick(10_000);
+  assert.equal(app.status().state, "uncertain");
+  assert.equal(app.status().revoking, true);
+  revoke.resolve();
   await new Promise(setImmediate);
   assert.equal(app.status().state, "idle");
+  assert.equal(app.status().revoking, false);
   assert.equal(await app.mutate("grant", next), 409);
   assert.deepEqual(calls, ["grant", "revoke"]);
   await app.stop();
@@ -226,9 +357,9 @@ async function setup(t) {
       "-days",
       "1",
       "-subj",
-      "/CN=127.0.0.1",
+      "/CN=issuer.example.org",
       "-addext",
-      "subjectAltName=IP:127.0.0.1",
+      "subjectAltName=DNS:issuer.example.org,IP:127.0.0.1,DNS:localhost,DNS:issuer.local",
     ],
     { stdio: "ignore" },
   );
@@ -237,10 +368,21 @@ async function setup(t) {
   fs.writeFileSync(path, JSON.stringify({ ...config, key, cert }), {
     mode: 0o600,
   });
-  const cfg = loadTls(load(path));
+  const loaded = load(path);
+  for (const hostname of ["127.0.0.1", "localhost", "issuer.local"])
+    assert.throws(() => loadTls({ ...loaded, hostname }));
+  const cfg = loadTls(loaded);
   const commands = [];
-  const app = issuer(cfg, journal(":memory:", cfg), async (op) =>
-    commands.push(op),
+  const expiry = expiryLookup(cfg, (_exe, _args, _opts, done) => {
+    done(null, JSON.stringify([sampleAgent, otherAgent]));
+    return {};
+  });
+  const app = issuer(
+    cfg,
+    journal(":memory:", cfg),
+    async (op) => commands.push(op),
+    undefined,
+    expiry,
   );
   const invitation = randomKey();
   const server = serve(cfg, app, invitation);
@@ -260,6 +402,7 @@ async function setup(t) {
       const request = https.request(
         {
           host: cfg.bind,
+          servername: cfg.hostname,
           port: server.address().port,
           ca: cfg.tls.cert,
           path,
@@ -322,6 +465,10 @@ test("temporary loopback TLS server authenticates and accepts only nonce-only mu
   assert.equal(status.body.state, "idle");
   assert.equal(status.body.shareId, undefined);
   assert.equal(status.body.token, undefined);
+  assert.equal(status.body.tokenExpiresAt, sampleAgent.expire_time);
+  assert.ok(
+    !/private-id|private-token|Other/.test(JSON.stringify(status.body)),
+  );
   const { nonce } = status.body;
   assert.equal((await call("/v1/grant", { nonce, role: "editor" })).code, 400);
   assert.equal((await call("/v1/grant", { nonce: "x".repeat(200) })).code, 413);
@@ -330,11 +477,11 @@ test("temporary loopback TLS server authenticates and accepts only nonce-only mu
   const grant = await call("/v1/grant", { nonce });
   assert.equal(grant.code, 200);
   assert.equal(grant.body.state, "active");
+  assert.equal(grant.body.tokenExpiresAt, sampleAgent.expire_time);
   assert.equal((await call("/v1/revoke", { nonce })).code, 409);
-  assert.equal(
-    (await call("/v1/revoke", { nonce: grant.body.nonce })).code,
-    200,
-  );
+  const revoked = await call("/v1/revoke", { nonce: grant.body.nonce });
+  assert.equal(revoked.code, 200);
+  assert.equal(revoked.body.tokenExpiresAt, sampleAgent.expire_time);
   assert.equal((await call("/v1/grant", { nonce })).code, 409);
   assert.deepEqual(commands, ["grant", "revoke"]);
 });
