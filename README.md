@@ -76,6 +76,7 @@ The short code helps you compare screens. It grants no access. A compromised wor
 | [app](app/) | Expo and TypeScript app for iOS and Android |
 | [cli](cli/) | Workstation pairing, requests and verification |
 | [skills](skills/) | Passie skill for Codex and the offline browser demo |
+| [website](website/) | Static landing page and browser demo · [Preview locally](website/README.md) |
 | [docs](docs/) | [Release checklist](docs/releases.md), guides and artwork |
 | [packages/protocol](packages/protocol/) | Shared phone and CLI message format |
 

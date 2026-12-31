@@ -10,7 +10,13 @@ const result = await build({
   legalComments: "inline",
 });
 const page = await readFile("src/template.html", "utf8");
-await writeFile(
-  "skills/passie/assets/index.html",
-  page.replace("/*BUNDLE*/", () => result.outputFiles[0].text),
-);
+const demo = page.replace("/*BUNDLE*/", () => result.outputFiles[0].text);
+if (process.argv.includes("--website")) {
+  const { buildWebsite } = await import("./website/build.mjs");
+  await buildWebsite(demo.replace("<!--DEMO_NAV-->", '<a class="demo" href="../index.html">← Passie</a>'));
+} else {
+  await writeFile(
+    "skills/passie/assets/index.html",
+    demo.replace("<!--DEMO_NAV-->", '<span class="demo">Demo</span>'),
+  );
+}
