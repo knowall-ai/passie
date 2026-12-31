@@ -132,6 +132,41 @@ function confirmRevoked(store) {
   }
 }
 
+// Register before recovery and keep the handlers installed while revoking.
+// A repeated Ctrl-C must not restore Node's default process termination.
+function watchShutdown(manager, hide, signals = process) {
+  let closing = false;
+  let started;
+  async function close() {
+    if (closing) return;
+    closing = true;
+    hide();
+    // If binding is in flight, wait for success or failure before closing.
+    // Before listen (or on bind failure) only the issuer needs to stop.
+    const server = started && (await started.catch(() => null));
+    const stopped = server ? server.shutdown() : manager.stop();
+    if (!(await stopped.catch(() => false))) {
+      console.error(
+        "Shutdown or revocation unconfirmed. Verify access directly in Proton.",
+      );
+      process.exitCode = 1;
+    }
+  }
+  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"])
+    signals.on(signal, close);
+  return {
+    get closing() {
+      return closing;
+    },
+    listen(server, port, bind) {
+      if (closing) return;
+      started = once(server, "listening").then(() => server);
+      server.listen(port, bind);
+      return started;
+    },
+  };
+}
+
 async function main() {
   const acknowledge =
     process.argv.length === 4 && process.argv[3] === "--confirm-revoked";
@@ -158,8 +193,6 @@ async function main() {
     (message) => console.error(message),
     expiryLookup(config),
   );
-  // A broken or expired TLS setup must not prevent recovery of an existing grant.
-  await manager.recover();
   const token = randomKey();
   const target = [
     "Origin: " + config.origin,
@@ -176,6 +209,10 @@ async function main() {
     if (visible) process.stdout.write("\x1b[2J\x1b[?1049l");
     visible = false;
   }
+  const lifecycle = watchShutdown(manager, hide);
+  // A broken or expired TLS setup must not prevent recovery of an existing grant.
+  await manager.recover();
+  if (lifecycle.closing) return;
   const server = serve(loadTls(config), manager, token, () => {
     hide();
     process.stdout.write(
@@ -183,23 +220,9 @@ async function main() {
         target,
     );
   });
-  let closing = false;
-  async function close() {
-    if (closing) return;
-    closing = true;
-    hide();
-    if (!(await server.shutdown())) {
-      console.error(
-        "Shutdown or revocation unconfirmed. Verify access directly in Proton.",
-      );
-      process.exitCode = 1;
-    }
-  }
-  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"])
-    process.once(signal, close);
   process.once("exit", hide);
-  server.listen(config.port, config.bind);
-  await once(server, "listening");
+  await lifecycle.listen(server, config.port, config.bind);
+  if (lifecycle.closing) return;
   const payload = Buffer.from(
     JSON.stringify({ origin: config.origin, token }),
   ).toString("base64url");
@@ -207,7 +230,7 @@ async function main() {
     type: "terminal",
     small: true,
   });
-  if (closing) return;
+  if (lifecycle.closing) return;
   visible = true;
   process.stdout.write(
     "\x1b[?1049h\x1b[2J\x1b[HScan privately in Passie. One use within 60 seconds.\n" +
@@ -231,4 +254,4 @@ if (require.main === module)
     process.exitCode = 1;
   });
 
-module.exports = { validate, load, loadTls, confirmRevoked };
+module.exports = { validate, load, loadTls, confirmRevoked, watchShutdown };

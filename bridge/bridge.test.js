@@ -6,7 +6,13 @@ const fs = require("node:fs");
 const { tmpdir } = require("node:os");
 const { join } = require("node:path");
 const https = require("node:https");
-const { validate, load, loadTls, confirmRevoked } = require("./index");
+const {
+  validate,
+  load,
+  loadTls,
+  confirmRevoked,
+  watchShutdown,
+} = require("./index");
 const {
   issuer,
   journal,
@@ -62,6 +68,7 @@ test("pass-cli receives only local parameters, fixed subcommands and viewer", as
     assert.equal(exe, config.passCli);
     assert.equal(options.stdio, "ignore");
     assert.equal(options.shell, false);
+    assert.equal(options.detached, args[2] === "revoke");
     assert.equal(options.env.PROTON_PASS_PERSONAL_ACCESS_TOKEN, undefined);
     assert.equal(options.timeout, 15000);
     commands.push(args);
@@ -336,6 +343,66 @@ test("concurrency, stale nonce and shutdown cannot leave a successful grant open
   assert.equal(await pending, 503);
   assert.equal(await stopping, true);
   assert.deepEqual(calls, ["grant", "revoke"]);
+});
+
+test("repeated interrupts during recovery wait for a single issuer stop", async () => {
+  const signals = new EventEmitter();
+  const stopped = Promise.withResolvers();
+  let attempts = 0;
+  const manager = {
+    stop() {
+      attempts++;
+      return stopped.promise;
+    },
+  };
+  const lifecycle = watchShutdown(manager, () => {}, signals);
+  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
+    assert.equal(signals.emit(signal), true);
+    assert.equal(signals.emit(signal), true);
+  }
+  assert.equal(lifecycle.closing, true);
+  assert.equal(lifecycle.listen(null, 0, config.bind), undefined);
+  assert.equal(attempts, 1);
+  stopped.resolve(true);
+  await new Promise(setImmediate);
+});
+
+test("an interrupt during bind waits for listening before shutdown", async () => {
+  const signals = new EventEmitter();
+  const server = new EventEmitter();
+  const calls = [];
+  server.listen = () => signals.emit("SIGINT");
+  server.shutdown = async () => {
+    calls.push("shutdown");
+    return true;
+  };
+  const lifecycle = watchShutdown(null, () => {}, signals);
+  const binding = lifecycle.listen(server, 0, config.bind);
+  assert.equal(lifecycle.closing, true);
+  await new Promise(setImmediate);
+  assert.deepEqual(calls, []);
+  server.emit("listening");
+  await binding;
+  await new Promise(setImmediate);
+  assert.deepEqual(calls, ["shutdown"]);
+});
+
+test("an interrupt during a failed bind still stops the issuer", async () => {
+  const signals = new EventEmitter();
+  const server = new EventEmitter();
+  const calls = [];
+  server.listen = () => signals.emit("SIGTERM");
+  const manager = {
+    async stop() {
+      calls.push("stop");
+      return true;
+    },
+  };
+  const lifecycle = watchShutdown(manager, () => {}, signals);
+  const binding = lifecycle.listen(server, 0, config.bind);
+  server.emit("error", Error("bind failed"));
+  await assert.rejects(binding, /bind failed/);
+  assert.deepEqual(calls, ["stop"]);
 });
 
 async function setup(t) {

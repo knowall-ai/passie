@@ -43,6 +43,9 @@ function proton(config, start = spawn) {
       const child = start(config.passCli, args, {
         shell: false,
         stdio: "ignore",
+        // Keep terminal interrupts out of a pending revocation. The parent
+        // still awaits the child and enforces the normal CLI timeout.
+        detached: operation === "revoke",
         env,
         timeout: 15_000,
         killSignal: "SIGKILL",
