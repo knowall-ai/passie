@@ -112,3 +112,14 @@ test("an open input pipe cannot stall the CLI indefinitely", async (t) => {
   assert.equal(status, 1);
   assert.match(message, /Input timed out/);
 });
+
+test("input deadline accepts only decimal milliseconds within the allowed window", () => {
+  for (const value of ["0x32", "1e2", "0", String(p.lifetime * 1000 + 1)]) {
+    const result = require("node:child_process").spawnSync(
+      process.execPath, [join(__dirname, "index.js"), "verify"],
+      { env: { ...process.env, PASSIE_INPUT_TIMEOUT_MS: value }, input: "", encoding: "utf8" },
+    );
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /Invalid input timeout/);
+  }
+});

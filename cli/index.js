@@ -64,7 +64,9 @@ async function display(link, code) {
 
 async function readLines(run) {
   const maxWait = protocol.lifetime * 1000;
-  const wait = Number(process.env.PASSIE_INPUT_TIMEOUT_MS ?? maxWait);
+  const raw = process.env.PASSIE_INPUT_TIMEOUT_MS ?? String(maxWait);
+  if (!/^[0-9]+$/.test(raw)) throw new UsageError("Invalid input timeout.");
+  const wait = Number.parseInt(raw, 10);
   if (!Number.isInteger(wait) || wait < 1 || wait > maxWait)
     throw new UsageError("Invalid input timeout.");
   const input = createInterface({
