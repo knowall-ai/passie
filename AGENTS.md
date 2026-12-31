@@ -8,7 +8,7 @@ Passie demonstrates phone approval for an agent request. Read README.md, SECURIT
 - `cli/` owns the workstation demo. Treat input as data. Never pass replies as command arguments.
 - `packages/protocol/` is shared by those two clients. Reinstall both local copies with `npm ci` after changes.
 - `docs/` holds guides and images. `skills/` holds installable skills.
-
+- `website/` contains the public site. Run `npm run build:website` and preview `dist/` on localhost. Keep demo assets local and downloads tied to a published release.
 - `src/handshake.js` implements the simulated request and reply using JOSE.
 - `src/app.js` and `src/template.html` drive the two-role demonstration.
 - `handshake.test.js` covers successful verification and rejection paths.

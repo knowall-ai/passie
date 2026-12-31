@@ -4,11 +4,16 @@
   "type": "module",
   "scripts": {
     "test": "node --test handshake.test.js",
-    "build": "node build.mjs"
+    "build": "node build.mjs",
+    "build:website": "node build.mjs --website",
+    "test:website": "npm run build:website && node --test website/website.test.mjs"
   },
   "dependencies": {
     "esbuild": "0.25.5",
     "jose": "6.2.12",
     "qrcode": "1.5.4"
+  },
+  "devDependencies": {
+    "playwright-core": "1.66.0"
   }
 }
