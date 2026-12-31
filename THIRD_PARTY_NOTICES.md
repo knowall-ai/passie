@@ -1,5 +1,9 @@
 # Bundled software
 
+## Mulish
+
+The website bundles Mulish by The Mulish Project Authors under the SIL Open Font License 1.1. See `assets/Mulish-OFL.txt` in the website distribution.
+
 ## qrcode
 
 The MIT License (MIT)
