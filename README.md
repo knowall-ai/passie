@@ -17,7 +17,7 @@
 
 **Passie** is an open-source prototype from [KnowAll AI](https://knowall.ai) for approving an AI agent’s access to a single vault item from your phone.
 
-Say you’re away from your desk and Codex needs to check a setting before a deployment. You want to see which computer is asking, what it wants to read and for how long. Passie shows you that request and lets you send an encrypted reply back through the same chat.
+Imagine you’re away from your desk and Codex needs to check a setting before a deployment. You can see which computer is asking, what it wants to read and for how long. If you approve, you can paste an encrypted reply back into the same chat.
 
 > [!IMPORTANT]
 > **The demo simulates both devices in one browser tab.** It signs and encrypts a fictional token. It has no connection to a password manager or live agent. Never paste real credentials into the demo or chat.
@@ -26,9 +26,11 @@ Say you’re away from your desk and Codex needs to check a setting before a dep
 
 [Download the ZIP](https://github.com/KnowAll-AI/passie/archive/refs/heads/main.zip), extract it and open **`passie/assets/index.html`** in a modern browser with Web Crypto. Everything runs offline. You can leave your phone in your pocket.
 
-| 1 · Request | 2 · Review | 3 · Reply |
-| :---: | :---: | :---: |
-| [![Workstation request with a QR code and an Open in Passie link](docs/images/request.png)](docs/images/request.png) | [![Phone preview showing the device, permission, item and duration](docs/images/review.png)](docs/images/review.png) | [![Approved request with the encrypted reply and workstation simulator](docs/images/reply.png)](docs/images/reply.png) |
+<p align="center">
+  <a href="docs/images/request.png"><img src="docs/images/request.png" width="228" alt="Step 1. Open the request link or simulate scanning the QR code."></a>
+  <a href="docs/images/review.png"><img src="docs/images/review.png" width="228" alt="Step 2. Review the device, item, permission and duration."></a>
+  <a href="docs/images/reply.png"><img src="docs/images/reply.png" width="228" alt="Step 3. Copy and verify the encrypted reply."></a>
+</p>
 
 1. Select **Simulate phone scan** or **Open in Passie**. Both open the same request.
 2. Match the request code and check the device, item and permission. Select **Approve for 1 hour** to continue, or **Deny request** to stop.
