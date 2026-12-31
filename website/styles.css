@@ -213,7 +213,6 @@ dd { font-weight: 800 }
 .request button:not(.primary):hover { background: #1b283c }
 .result { padding-top: 4em }
 .result p { margin: 1em auto 3em; max-width: 14em }
-.result h2:focus { outline: none }
 
 /* Guides and downloads */
 .section { padding-block: clamp(4rem, 7vw, 6.2rem) }
