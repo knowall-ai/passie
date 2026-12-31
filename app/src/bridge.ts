@@ -24,7 +24,8 @@ const labelPattern = /^[a-zA-Z0-9][a-zA-Z0-9_. -]{0,79}$/;
 function validateOrigin(value: unknown): asserts value is string {
   // Release builds use the platform's default TLS trust. Require a DNS name
   // suitable for public certification, even on a private LAN or VPN.
-  if (typeof value !== "string" || value.length > 267) throw Error("Invalid origin");
+  if (typeof value !== "string" || value.length > 267)
+    throw Error("Invalid origin");
   const parts = /^https:\/\/([a-z0-9.-]+)(?::([1-9][0-9]{0,4}))?$/.exec(value);
   const host = parts?.[1];
   if (
@@ -38,8 +39,12 @@ function validateOrigin(value: unknown): asserts value is string {
   if (
     labels.length < 2 ||
     !/^(?:[a-z]{2,63}|xn--[a-z0-9-]+)$/.test(suffix) ||
-    /^(?:local|localhost|internal|lan|home|arpa|onion|invalid|test|example)$/.test(suffix) ||
-    labels.some((piece) => !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(piece))
+    /^(?:local|localhost|internal|lan|home|arpa|onion|invalid|test|example)$/.test(
+      suffix,
+    ) ||
+    labels.some(
+      (piece) => !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(piece),
+    )
   )
     throw Error("Invalid host");
 }
@@ -75,7 +80,9 @@ function parseStatus(json: string): Status {
     s.durationSeconds > 900 ||
     !(
       s.expiresAt === null ||
-      (Number.isSafeInteger(s.expiresAt) && s.expiresAt > 0 && s.expiresAt < 10_000_000_000)
+      (Number.isSafeInteger(s.expiresAt) &&
+        s.expiresAt > 0 &&
+        s.expiresAt < 10_000_000_000)
     ) ||
     (s.state === "active" && s.expiresAt === null) ||
     (s.state === "idle" && s.expiresAt !== null)
@@ -109,7 +116,7 @@ async function request(
 ): Promise<string> {
   const url = auth.origin + "/v1/" + action;
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 20000);
+  const timeout = setTimeout(() => controller.abort(), 35000);
   try {
     // expo/fetch enforces redirect:error in native code on both platforms.
     const result = await fetch(url, {
@@ -125,7 +132,8 @@ async function request(
       signal: controller.signal,
     });
     if (result.status === 409 && nonce) throw new StaleStatus();
-    if (result.status !== 200 || result.redirected || result.url !== url) throw Error("Rejected");
+    if (result.status !== 200 || result.redirected || result.url !== url)
+      throw Error("Rejected");
     return await result.text();
   } finally {
     clearTimeout(timeout);
@@ -182,23 +190,33 @@ export async function connectedOrigin(id: string) {
 export function scanBridge(text: string, profile: string) {
   const encoded = /^passie:bridge\/v1\.([a-zA-Z0-9_-]{1,768})$/.exec(text)?.[1];
   if (!encoded) throw Error("Invalid bridge QR");
-  const bytes = toByteArray(encoded.padEnd(Math.ceil(encoded.length / 4) * 4, "="));
+  const bytes = toByteArray(
+    encoded.padEnd(Math.ceil(encoded.length / 4) * 4, "="),
+  );
   if (bytes.some((byte) => byte > 127)) throw Error("Invalid bridge QR");
   const auth = credential(String.fromCharCode(...bytes));
   // Keep the QR string and bearer out of React props, navigation and logs.
   return {
     origin: auth.origin,
     async connect(): Promise<boolean> {
-      if (!(await authorise("Connect " + profile + " to the Proton Pass bridge"))) return false;
+      if (
+        !(await authorise("Connect " + profile + " to the Proton Pass bridge"))
+      )
+        return false;
       const { ids } = await current(profile);
       for (const id of ids) {
         const existing = await connectedOrigin(id);
-        if (existing && (existing === auth.origin || id === profile)) throw Error("Already paired");
+        if (existing && (existing === auth.origin || id === profile))
+          throw Error("Already paired");
       }
       // The invitation is spent at exchange. Persist its replacement before
       // any status read so a timeout cannot strand the pairing.
       const controller = await exchange(auth);
-      await Store.setItemAsync(storageKey(profile, "bridge"), JSON.stringify(controller), storage);
+      await Store.setItemAsync(
+        storageKey(profile, "bridge"),
+        JSON.stringify(controller),
+        storage,
+      );
       return true;
     },
   };
@@ -211,13 +229,18 @@ export async function refresh(profile: string): Promise<View> {
   return { profile, origin: auth.origin, status: await call(auth) };
 }
 
-export async function change(view: View, action: "grant" | "revoke"): Promise<View | null> {
+export async function change(
+  view: View,
+  action: "grant" | "revoke",
+): Promise<View | null> {
   const { profile, origin, status } = view;
   if (status.revoking || (action === "grant") !== (status.state === "idle"))
     throw Error("Invalid action");
   if (
     !(await authorise(
-      (action === "grant" ? "Grant " + status.durationSeconds + "s" : "Revoke") +
+      (action === "grant"
+        ? "Grant " + status.durationSeconds + "s"
+        : "Revoke") +
         " · " +
         profile +
         " · " +
@@ -237,14 +260,16 @@ export async function change(view: View, action: "grant" | "revoke"): Promise<Vi
     next.vault !== status.vault ||
     next.durationSeconds !== status.durationSeconds ||
     next.nonce === status.nonce ||
-    (next.state !== "uncertain" && next.state !== (action === "grant" ? "active" : "idle"))
+    (next.state !== "uncertain" &&
+      next.state !== (action === "grant" ? "active" : "idle"))
   )
     throw Error("Refresh required");
   return { profile, origin, status: next };
 }
 
 export async function disconnect(profile: string) {
-  if (!(await authorise("Remove the local bridge for " + profile))) return false;
+  if (!(await authorise("Remove the local bridge for " + profile)))
+    return false;
   await current(profile);
   await Store.deleteItemAsync(storageKey(profile, "bridge"));
   return true;

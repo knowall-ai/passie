@@ -19,6 +19,49 @@ export type Request = {
   code: string;
 };
 export type Pending = { link: string; secretKey: string };
+export type VaultScope = {
+  agent: string;
+  vault: string;
+  purpose: string;
+  durationMinutes: number;
+  role: "viewer";
+};
+export type VaultRequest = VaultScope & {
+  account: Account;
+  id: string;
+  expiresAt: number;
+  code: string;
+};
+export type VaultDecision = "approve" | "decline";
+/** A signed request for consent. The request and receipt grant no access. */
+export function createVaultRequest(
+  desktop: Identity,
+  phonePublicKey: string,
+  randomBytes: RandomBytes,
+  scope: VaultScope,
+  account?: Account,
+): string;
+export function inspectVaultRequest(
+  link: string,
+  desktopPublicKey: string,
+  phonePublicKey: string,
+  account?: Account,
+): VaultRequest;
+export function decideVaultRequest(
+  link: string,
+  desktopPublicKey: string,
+  phone: Identity,
+  decision: VaultDecision,
+  account?: Account,
+): string;
+/** The caller must consume the outstanding request once, for either result. */
+export function verifyVaultReceipt(
+  link: string,
+  receipt: string,
+  desktopPublicKey: string,
+  phonePublicKey: string,
+  account?: Account,
+): VaultDecision;
 export function generateIdentity(randomBytes: RandomBytes): Identity;
 export function fingerprint(publicKey: string): string;
 export function pairingLink(desktop: Identity, account?: Account): string;

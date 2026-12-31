@@ -15,19 +15,19 @@
   &nbsp; · &nbsp; <a href="CONTRIBUTE.md">Contribute</a>
 </p>
 
-**Passie** is an open-source project from [KnowAll AI](https://knowall.ai). Use your phone to control a preconfigured Proton Pass agent, or explore the separate offline approval demo.
+**Passie** is an open-source project from [KnowAll AI](https://knowall.ai). Review a signed request on your phone without a desktop bridge or a Proton owner session on the workstation.
 
 > [!WARNING]
-> **Experimental live access in 0.2.0.** The bridge can give an existing agent read access to **every item in a dedicated vault**. Start with fictional items. The 0.1.0 APK, browser simulator and demo CLI use fictional credentials only. Never put a token, invitation or private key in chat.
+> **Experimental.** Passie verifies consent. Token creation, verification and revocation remain separate steps in Proton Pass. Released builds may still show the older demo.
 
-## Connect Proton Pass
+## Review a vault request
 
-1. Follow the [private bridge setup](bridge/README.md) on a trusted computer separate from the agent. Sign in to Proton there, create a dedicated short-lived agent with no initial grants, and provision its token independently. Keep the owner session off the agent’s workstation.
-2. In the [phone app](app/README.md), use **Manage profiles** to choose a profile or add your own. Each account needs its own isolated bridge. Open **Manage live access** and scan the private one-use code on the trusted computer within 60 seconds.
-3. Compare the origin, agent name, vault and duration. Confirm **Grant viewer access** with biometrics. Use **Revoke access now** to end the grant early.
-4. Verify access independently in [Proton Pass](https://pass.proton.me/). The app shows the bridge’s last known state. If anything is uncertain, delete the dedicated agent in Proton and check its activity. Follow the [recovery procedure](bridge/README.md).
+1. Select **Switch account** and check the local profile. Pair your agent once using the [CLI instructions](cli/README.md#pair-once). Compare both device fingerprints through a trusted channel.
+2. Have the paired agent run `vault-request`. Scan its QR or open the `passie:vault/` link. Check the code, profile, agent, purpose, vault and duration. Viewer access covers **all items in the named vault**. Labels are supplied by the requester and are visible in the link.
+3. Approve or reject with biometrics. Return only the signed `passie:decision/` receipt to the original agent. It must verify the receipt within five minutes of making the request. Either decision can be consumed once.
+4. Check **Access history** for decisions recorded on this phone. Signing a receipt gives the agent no access. Only create an agent token if you have a separate secure way to supply it. In [Proton Pass](https://pass.proton.me/), check the signed-in account, then go to **Settings → Access tokens**. Limit access to the requested vault, Viewer role and duration or less. To revoke, delete the matching token in Proton.
 
-The phone never receives the Proton agent token. This version does not provision an agent through chat or log into Proton directly. A grant timer is best effort and depends on the bridge and its authenticated owner session. See [Security](SECURITY.md).
+Passie does not log in to Proton or deliver tokens. The app records up to 24 local decisions per profile. Grant and deletion reports are manual. Scheduled expiry uses the time of your report and the requested duration. Check actual permissions and expiry in [Proton](https://proton.me/support/pass-access-tokens). Never paste a token into chat. An optional **Previous connection** entry is for profiles paired with the earlier experimental bridge. Verify revocation in Proton before disconnecting it.
 
 ## Paired demo
 
@@ -58,7 +58,7 @@ The **five-minute** deadline to return a reply is enforced. The **one-hour** vau
 
 ## How it works
 
-The following messages belong to the offline demo. Live grants use the bridge API.
+The following messages belong to the offline demo. The CLI documents the separate vault decision protocol.
 
 | Step | What Passie does |
 | --- | --- |
@@ -72,7 +72,7 @@ The short code helps you compare screens. It grants no access. A compromised wor
 
 | Directory | Purpose |
 | --- | --- |
-| [bridge](bridge/) | Private HTTPS service for a dedicated Proton Pass agent |
+| [bridge](bridge/) | Earlier experimental issuer and recovery instructions |
 | [app](app/) | Expo and TypeScript app for iOS and Android |
 | [cli](cli/) | Workstation pairing, requests and verification |
 | [skills](skills/) | Passie skill for Codex and the offline browser demo |

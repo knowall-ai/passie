@@ -2,6 +2,10 @@ import { getRandomValues } from "expo-crypto";
 import { authenticateAsync } from "expo-local-authentication";
 import * as Store from "expo-secure-store";
 import {
+  decideVaultRequest,
+  inspectVaultRequest,
+  type VaultDecision,
+  type VaultRequest,
   approveRequest,
   createRequest,
   fingerprint,
@@ -16,6 +20,7 @@ import {
   type Request,
 } from "@passie/protocol";
 
+import { appendDecision } from "./accessLog";
 import { activate, profiles, storage, storageKey } from "./profiles";
 const deviceKey = (account: Account) => storageKey(account, "demo");
 const random = (length: number) => getRandomValues(new Uint8Array(length));
@@ -27,10 +32,12 @@ type Device = {
 };
 export type Profile = { account: Account; desktopCode?: string };
 export type Review =
+  | { kind: "vault"; link: string; request: VaultRequest }
   | { kind: "pair"; link: string; peer: Pairing }
   | { kind: "request"; link: string; request: Request }
   | { kind: "practice"; request: Request; verify: () => boolean };
 export type Receipt =
+  | { kind: "decision"; text: string; expiresAt: number; approved: boolean }
   | { kind: "pair"; text: string; code: string }
   | { kind: "reply"; text: string; expiresAt: number }
   | { kind: "practice" };
@@ -54,7 +61,12 @@ export async function forget(account: Account) {
 }
 
 function check(link: string, device: Device, account: Account) {
-  const request = inspectRequest(link, device.desktop, device.phone.publicKey, account);
+  const request = inspectRequest(
+    link,
+    device.desktop,
+    device.phone.publicKey,
+    account,
+  );
   if (
     request.account !== account ||
     request.scope !== "demo:example:signer:read" ||
@@ -73,6 +85,20 @@ export async function review(input: string, account: Account): Promise<Review> {
     if (peer.account !== account) throw Error("Wrong account");
     return { kind: "pair", peer, link };
   }
+  if (link.startsWith("passie:vault/") && device) {
+    const request = inspectVaultRequest(
+      link,
+      device.desktop,
+      device.phone.publicKey,
+      account,
+    );
+    if (
+      (await profiles()).active !== account ||
+      device.used.some((entry) => entry.id === request.id)
+    )
+      throw Error("Request unavailable");
+    return { kind: "vault", request, link };
+  }
   if (link.startsWith("passie:request/") && device) {
     return { kind: "request", request: check(link, device, account), link };
   }
@@ -84,27 +110,54 @@ export function practice(account: Account): Review {
   const phone = generateIdentity(random);
   const desktop = generateIdentity(random);
   const pending = createRequest(desktop, phone.publicKey, random, account);
-  const request = inspectRequest(pending.link, desktop.publicKey, phone.publicKey, account);
+  const request = inspectRequest(
+    pending.link,
+    desktop.publicKey,
+    phone.publicKey,
+    account,
+  );
   return {
     kind: "practice",
     request,
     verify() {
-      const text = approveRequest(pending.link, desktop.publicKey, phone, random, account);
-      return verifyReply(pending, text, desktop.publicKey, phone.publicKey, account);
+      const text = approveRequest(
+        pending.link,
+        desktop.publicKey,
+        phone,
+        random,
+        account,
+      );
+      return verifyReply(
+        pending,
+        text,
+        desktop.publicKey,
+        phone.publicKey,
+        account,
+      );
     },
   };
 }
 
-export async function confirm(item: Review, account: Account): Promise<Receipt | null> {
+export async function confirm(
+  item: Review,
+  account: Account,
+  decision?: VaultDecision,
+): Promise<Receipt | null> {
   if (item.kind === "practice") {
-    if (account !== item.request.account || !item.verify()) throw Error("Practice failed");
+    if (account !== item.request.account || !item.verify())
+      throw Error("Practice failed");
     return { kind: "practice" };
   }
+  if (item.kind === "vault" && !decision) throw Error("Decision required");
   const result = await authenticateAsync({
     promptMessage:
       item.kind === "pair"
-        ? "Pair " + account + " demo workstation"
-        : "Approve " + account + " demo read",
+        ? "Pair " + account + " workstation"
+        : item.kind === "vault"
+          ? (decision === "approve" ? "Approve " : "Decline ") +
+            account +
+            " vault request"
+          : "Approve " + account + " demo read",
     disableDeviceFallback: true,
     fallbackLabel: "",
     biometricsSecurityLevel: "strong",
@@ -115,7 +168,11 @@ export async function confirm(item: Review, account: Account): Promise<Receipt |
   const device = await load(account);
   if (item.kind === "pair") {
     const peer = parsePairing(item.link);
-    if (device || peer.account !== account || peer.publicKey !== item.peer.publicKey)
+    if (
+      device ||
+      peer.account !== account ||
+      peer.publicKey !== item.peer.publicKey
+    )
       throw Error("Pairing changed");
     const phone = generateIdentity(random);
     const text = pairingResponse(item.link, phone, account);
@@ -127,13 +184,48 @@ export async function confirm(item: Review, account: Account): Promise<Receipt |
     return { kind: "pair", text, code: fingerprint(phone.publicKey) };
   }
   if (!device) throw Error("Unpaired");
-  const request = check(item.link, device, account);
-  if (request.id !== item.request.id) throw Error("Request changed");
-  const text = approveRequest(item.link, device.desktop, device.phone, random, account);
+  const checked = await review(item.link, account);
+  if (
+    checked.kind !== item.kind ||
+    JSON.stringify(checked.request) !== JSON.stringify(item.request)
+  )
+    throw Error("Request changed");
+  const request = checked.request;
+  const text =
+    item.kind === "vault"
+      ? decideVaultRequest(
+          item.link,
+          device.desktop,
+          device.phone,
+          decision!,
+          account,
+        )
+      : approveRequest(
+          item.link,
+          device.desktop,
+          device.phone,
+          random,
+          account,
+        );
   // Bound this cache to fit small keychain items. The CLI enforces single consumption.
-  device.used = device.used.filter((entry) => entry.expiresAt > Date.now() / 1000);
+  device.used = device.used.filter(
+    (entry) => entry.expiresAt > Date.now() / 1000,
+  );
   if (device.used.length >= 16) throw Error("Too many active requests");
   device.used.push({ id: request.id, expiresAt: request.expiresAt });
   await Store.setItemAsync(deviceKey(account), JSON.stringify(device), storage);
+  if (checked.kind === "vault") {
+    const { id, agent, vault, purpose, durationMinutes } = checked.request;
+    const approved = decision === "approve";
+    await appendDecision(account, {
+      id,
+      agent,
+      vault,
+      purpose,
+      minutes: durationMinutes,
+      approved,
+    });
+    return { kind: "decision", text, approved, expiresAt: request.expiresAt };
+  }
   return { kind: "reply", text, expiresAt: request.expiresAt };
 }

@@ -110,3 +110,67 @@ test("only canonical IDs are signed, including custom profiles", () => {
     assert.throws(()=>p.approveRequest(pending.link,desktop.publicKey,phone,randomBytes,"studio"));
   }
 });
+
+const scope = {
+  agent: "studio-1",
+  vault: "Example work",
+  purpose: "Check deployment status.",
+  durationMinutes: 90,
+  role: "viewer",
+};
+const vaultRequest = (changes = {}) =>
+  p.createVaultRequest(desktop, phone.publicKey, randomBytes, { ...scope, ...changes }, "studio");
+const reviewVault = (link) =>
+  p.inspectVaultRequest(link, desktop.publicKey, phone.publicKey, "studio");
+const decide = (link, decision) =>
+  p.decideVaultRequest(link, desktop.publicKey, phone, decision, "studio");
+const verifyVault = (link, receipt) =>
+  p.verifyVaultReceipt(link, receipt, desktop.publicKey, phone.publicKey, "studio");
+
+test("vault request binds profile, peers, purpose, role, duration and ID", () => {
+  const link = vaultRequest();
+  const { id, expiresAt, code, account, ...requested } = reviewVault(link);
+  assert.deepEqual(requested, scope);
+  assert.equal(account, "studio");
+  assert.ok(code && id && expiresAt > Date.now() / 1000);
+  assert.notEqual(reviewVault(vaultRequest()).id, id);
+  assert.throws(() => inspect(link));
+  assert.throws(() => reviewVault(request().link));
+  assert.throws(() => p.inspectVaultRequest(link, desktop.publicKey, phone.publicKey, "personal"));
+  assert.throws(() => p.inspectVaultRequest(link, other.publicKey, phone.publicKey, "studio"));
+  assert.throws(() => p.decideVaultRequest(link, desktop.publicKey, other, "approve", "studio"));
+  for (let i=1; i<link.split(".").length; i++) {
+    const parts = link.split(".");
+    parts[i]=(parts[i][0]==="A"?"B":"A")+parts[i].slice(1);
+    assert.throws(() => reviewVault(parts.join(".")));
+  }
+});
+
+test("vault requests allow only one named vault and exact viewer durations", () => {
+  for (const durationMinutes of [60, 61, 4320])
+    assert.equal(reviewVault(vaultRequest({ durationMinutes })).durationMinutes, durationMinutes);
+  for (const change of [
+    { role: "editor" }, { vault: "*" }, { vault: ["One","Two"] }, { agent: "" },
+    { purpose: "\nOther" }, { purpose: " " }, { purpose: "a".repeat(141) },
+    { token: "forbidden" }, { durationMinutes: 59 }, { durationMinutes: 4321 },
+    { durationMinutes: "60" }, { durationMinutes: 60.5 },
+  ]) assert.throws(() => vaultRequest(change));
+});
+
+test("signed consent and decline bind the complete unexpired request", (t) => {
+  const time = Date.now();
+  const clock = t.mock.method(Date, "now", () => time);
+  const link = vaultRequest();
+  const receipt = decide(link, "approve");
+  assert.equal(verifyVault(link, receipt), "approve");
+  assert.equal(verifyVault(link, decide(link, "decline")), "decline");
+  assert.throws(() => decide(link, "deny"));
+  assert.throws(() => verifyVault(link, receipt.replace("approve", "decline")));
+  assert.throws(() => verifyVault(link, receipt.slice(0,-2)+"!!"));
+  assert.throws(() => verifyVault(vaultRequest(), receipt));
+  assert.throws(() => p.verifyVaultReceipt(link,receipt,desktop.publicKey,phone.publicKey,"personal"));
+  clock.mock.mockImplementation(() => time + p.lifetime * 1000);
+  assert.throws(() => reviewVault(link));
+  assert.throws(() => decide(link, "approve"));
+  assert.throws(() => verifyVault(link, receipt));
+});

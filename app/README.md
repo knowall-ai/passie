@@ -1,29 +1,25 @@
 # Passie on iOS and Android
 
-**Manage live access** controls a dedicated Proton Pass agent through a private [Passie bridge](../bridge/README.md). **Open demo** lets you practise an offline approval with fictional data. These paths are independent.
+Use the camera or a Passie link to review a request. Only a signed decision leaves the app when you copy a receipt. No desktop bridge is needed for this flow.
 
-## Create a profile
+## Switch Passie accounts
 
-Select **Manage profiles** and choose or add a profile. Use a short identifier such as `studio-2`. It must start with a lowercase ASCII letter and contain at most 32 lowercase ASCII letters, digits or hyphens. The app saves up to 32 profiles and remembers the last selection. Each has its own bridge and demo pairing. Old pairings remain available. A profile name can appear in demo links, so leave out sensitive details.
+Tap **Switch account** beside the current avatar on the home screen. The active account is marked with a check. Select another account to switch. Each account is a local Passie profile. Switching leaves your Proton sign-in and existing grants unchanged. Finish or decline any pending approval before switching.
 
-To remove a profile, first revoke any live access, disconnect its bridge and forget its demo workstation. Select it under **Manage profiles** and choose **Remove**. Keep at least one profile.
+To create a profile, choose **Add account**, enter a profile ID and select **Create account**. Use a short identifier such as `studio-2`. It must start with a lowercase ASCII letter and contain at most 32 lowercase ASCII letters, digits or hyphens. The app saves up to 32 profiles and remembers the last selection. Each has its own pairing and decision history. Old pairings remain available. A profile ID can appear in request links, so leave out sensitive details.
 
-## Connect Proton Pass
+Choose **Switch account → Edit profile** to give the active profile an optional display name and username, which can be a Proton email. The circular avatar defaults to initials such as **BW** for **Blake Woods**. You can also select a preset. These preferences stay on this phone and are excluded from QR codes and pairing links. Entering a username does not sign you in. The account identifier used in pairing and approvals stays the same.
 
-This experimental control path can change real vault permissions. Use a reviewed release build on a trusted phone. Keep debug tools, recording and network inspection disabled. The app never takes a Proton password or agent token.
+To remove a profile, first revoke any live access, disconnect any previous bridge and forget its workstation. Choose **Switch account → Manage accounts**, tap **Remove** beside the account, then confirm **Remove from this phone**. Keep at least one profile.
 
-1. Follow the [private bridge setup](../bridge/README.md) on a separate, trusted computer. Configure a dedicated agent, a single task-specific vault and a short duration. Use a domain you control with a publicly trusted HTTPS certificate and its full chain. Configure private DNS so the phone resolves the bridge name to its LAN or VPN address. Keep the listener private. [DNS-based certificate validation](https://letsencrypt.org/docs/challenge-types/#dns-01-challenge) allows public issuance without a public web listener. Neither IP literals nor local names such as `bridge.local` are accepted. Passie retains normal platform certificate checks. [Android release builds](https://developer.android.com/privacy-and-security/security-config#CustomTrust) generally ignore user-installed CAs.
-2. In the intended profile choose **Manage live access → Scan bridge QR**. Scan the private code directly from the trusted host within 60 seconds. Compare the full HTTPS address against the host before confirming with biometrics. Keep every QR out of chat, screenshots and logs.
-3. Check the profile, agent, vault and duration. **Grant viewer access** allows reads of the entire vault after biometric confirmation. The bridge needs to stay online and signed in to revoke on schedule. Use **Revoke access now** as soon as the job finishes.
-4. Choose **Refresh status**. The live screen checks again after the deadline and shows **Revoking** while the bridge is working. It waits progressively longer between checks, up to 30 seconds, while status remains uncertain, overdue or unavailable. A conflicting action triggers a fresh status read without replaying the action. The bridge reports its own operations. Verify actual access independently in Proton. When status is uncertain, connectivity fails or the timer passes without confirmation, follow the [recovery steps](../bridge/README.md#deadlines-and-recovery) immediately. See also [Proton’s token management guide](https://proton.me/support/pass-access-tokens).
+## Review a vault request
 
-**Proton token expiry** applies to this profile’s configured agent. **Scheduled vault revocation** is the separate time the bridge will try to remove viewer access. If expiry is unavailable, check Proton Pass. Removing vault access leaves the token intact. Only the owner can delete the agent in Proton.
+1. Select **Switch account** and check the local profile. Pair your agent once using the [CLI instructions](../cli/README.md#pair-once). Compare both device fingerprints through a trusted channel.
+2. Have the paired agent run `vault-request`. Scan its QR or open the `passie:vault/` link. Check the code, profile, agent, purpose, vault and duration. Viewer access covers **all items in the named vault**. Labels are supplied by the requester and are visible in the link.
+3. Approve or reject with biometrics. Return only the signed `passie:decision/` receipt to the original agent. It must verify the receipt within five minutes of making the request. Either decision can be consumed once.
+4. Check **Access history** for decisions recorded on this phone. Signing a receipt gives the agent no access. Only create an agent token if you have a separate secure way to supply it. In [Proton Pass](https://pass.proton.me/), check the signed-in account, then go to **Settings → Access tokens**. Limit access to the requested vault, Viewer role and duration or less. To revoke, delete the matching token in Proton.
 
-The app saves the new control key immediately after exchanging the one-time QR. If the first status read fails, keep the pairing and retry **Refresh status**. If the exchange response is lost or the phone fails to store the key, resolve any active grant on the trusted computer and restart the bridge to obtain a fresh invitation.
-
-**Disconnect bridge** removes this phone’s local key. It cannot revoke an existing grant or invalidate other copies of a key. Restarting the bridge invalidates its connection key and requires fresh pairing. Revocation cannot recover secrets already copied.
-
-The camera-only QR holds a short-lived pairing secret. After biometric approval the app exchanges it once at the confirmed origin and stores the fresh bridge key in Expo SecureStore with device-only, unlocked access. The app uses the key to refresh status without repeated prompts. Grant, revoke and disconnect require another biometric check. This is app-level protection. A compromised device can steal the key and operate the bridge until it restarts. The live path ignores deep links and clipboard input. HTTPS redirects are rejected.
+Passie does not log in to Proton or deliver tokens. The app records up to 24 local decisions per profile. Grant and deletion reports are manual. Scheduled expiry uses the time of your report and the requested duration. Check actual permissions and expiry in [Proton](https://proton.me/support/pass-access-tokens). Never paste a token into chat. An optional **Previous connection** entry is for profiles paired with the earlier experimental bridge. Verify revocation in Proton before disconnecting it.
 
 ## Run locally
 

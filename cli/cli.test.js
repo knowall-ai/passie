@@ -46,6 +46,11 @@ function workstation(t) {
   return {
     run,
     home,
+    decide: (output, decision, account) => {
+      const link = output.match(/^passie:vault\/.*$/m)?.[0];
+      assert.ok(link);
+      return p.decideVaultRequest(link, desktop, phone, decision, account);
+    },
     respond: (output, account) => {
       const link = output.match(/^passie:request\/.*$/m)?.[0];
       assert.ok(link);
@@ -53,6 +58,34 @@ function workstation(t) {
     },
   };
 }
+
+test("vault decisions are isolated from demo replies and consumed once even on decline",async t=>{
+  const {run,decide,respond}=workstation(t);
+  const input="example-agent\nExample\n90\nCheck status";
+  assert.equal((await run("pair")).status,0);
+  assert.equal((await run("vault-request",input.replace("90","1e2"))).status,1);
+  const first=await run("vault-request",input);
+  assert.match(first.output,/[▀▄█]/);
+  const consent=decide(first.output,"approve");
+  assert.equal((await run("request")).status,1);
+  assert.equal((await run("verify",consent)).status,1);
+  const results=await Promise.all([run("vault-verify",consent),run("vault-verify",consent)]);
+  assert.deepEqual(results.map(result=>result.status).sort(),[0,1]);
+  const verified=results.find(result=>result.status===0);
+  assert.match(verified.output,/Verified consent only. No access granted/);
+  assert.ok(!verified.output.includes(consent));
+  const second=await run("vault-request",input);
+  const decline=decide(second.output,"decline");
+  assert.equal((await run("vault-verify",consent)).status,1);
+  assert.equal((await run("vault-verify",decline)).status,2);
+  assert.equal((await run("vault-verify",decline)).status,1);
+  const third=await run("vault-request",input);
+  assert.equal((await run("cancel")).status,0);
+  assert.equal((await run("vault-verify",decide(third.output,"approve"))).status,1);
+  const demo=respond((await run("request")).output);
+  assert.equal((await run("vault-verify",demo)).status,1);
+  assert.equal((await run("verify",demo)).status,0);
+});
 
 test("CLI requires a matching fingerprint and consumes once across processes", async (t) => {
   const { run, home, respond } = workstation(t);

@@ -2,8 +2,20 @@ import { CameraView, useCameraPermissions } from "expo-camera";
 import Constants from "expo-constants";
 import { expo } from "../../app.json";
 import * as Clipboard from "expo-clipboard";
-import { type ComponentRef, useEffect, useEffectEvent, useRef, useState } from "react";
-import { ActivityIndicator, Linking, Pressable, ScrollView, Text, View } from "react-native";
+import {
+  type ComponentRef,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from "react";
+import {
+  ActivityIndicator,
+  Linking,
+  ScrollView,
+  Text,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
   confirm,
@@ -15,11 +27,15 @@ import {
   type Receipt,
   type Review,
 } from "../approval";
-import { ProfilePanel } from "../ProfilePanel";
+import { AccountButton, ProfilePanel } from "../ProfilePanel";
+import { AccessHistory } from "../AccessHistory";
+import { connectedOrigin } from "../bridge";
 import { LivePanel } from "../LivePanel";
 import { Button, Code, Header, Heading, Icon, lime, Row, s } from "../ui";
 
-const build = Constants.platform?.android?.versionCode ?? Constants.platform?.ios?.buildNumber;
+const build =
+  Constants.platform?.android?.versionCode ??
+  Constants.platform?.ios?.buildNumber;
 
 type Screen =
   | { kind: "home" | "profiles" | "live" | "demo" | "scan" | "forget" }
@@ -29,7 +45,27 @@ type Screen =
 export default function Passie() {
   const [profile, setProfile] = useState<Profile>();
   const [screen, setScreen] = useState<Screen>({ kind: "home" });
-  const demo = !["home", "profiles", "live"].includes(screen.kind);
+  const demo =
+    screen.kind === "demo" ||
+    (screen.kind === "review" &&
+      ["practice", "request"].includes(screen.item.kind)) ||
+    (screen.kind === "receipt" &&
+      ["practice", "reply"].includes(screen.receipt.kind));
+  const [legacy, setLegacy] = useState<string>();
+  useEffect(() => {
+    let alive = true;
+    if (profile && screen.kind === "home")
+      connectedOrigin(profile.account)
+        .then((origin) => {
+          if (alive) setLegacy(origin ? profile.account : undefined);
+        })
+        .catch(() => {
+          if (alive) setLegacy(profile.account);
+        });
+    return () => {
+      alive = false;
+    };
+  }, [profile, screen.kind]);
   const [permission, requestCamera] = useCameraPermissions();
   const [notice, setNotice] = useState("");
   const [copied, setCopied] = useState(false);
@@ -70,7 +106,7 @@ export default function Passie() {
         show({ kind: "review", item });
       } catch {
         show(
-          { kind: "demo" },
+          { kind: "home" },
           active.desktopCode
             ? "Request unavailable. Check the profile, paired device and deadline. Ask for a fresh request if needed."
             : "Pair this profile first. Check the pairing link and selected profile.",
@@ -79,25 +115,38 @@ export default function Passie() {
     });
   }
 
-  function isDemoLink(url: string) {
-    return url.startsWith("passie:pair/") || url.startsWith("passie:request/");
+  function isApprovalLink(url: string) {
+    return (
+      url.startsWith("passie:vault/") ||
+      url.startsWith("passie:pair/") ||
+      url.startsWith("passie:request/")
+    );
   }
   const handleLink = useEffectEvent((url: string) => {
     // Never switch a request in the middle of review or biometric confirmation.
-    if ((screen.kind === "home" || screen.kind === "demo") && isDemoLink(url)) inspect(url);
+    if (
+      (screen.kind === "home" || screen.kind === "demo") &&
+      isApprovalLink(url)
+    )
+      inspect(url);
   });
 
   useEffect(() => {
     let alive = true;
-    const subscription = Linking.addEventListener("url", ({ url }) => handleLink(url));
+    const subscription = Linking.addEventListener("url", ({ url }) =>
+      handleLink(url),
+    );
     Promise.all([openProfile(), Linking.getInitialURL()])
       .then(([active, url]) => {
         if (!alive) return;
         setProfile(active);
-        if (url && isDemoLink(url)) inspect(url, active);
+        if (url && isApprovalLink(url)) inspect(url, active);
       })
       .catch(() => {
-        if (alive) setNotice("Unlock your device and reopen Passie to load your profile.");
+        if (alive)
+          setNotice(
+            "Unlock your device and reopen Passie to load your profile.",
+          );
       });
     return () => {
       alive = false;
@@ -108,7 +157,7 @@ export default function Passie() {
   const deadline =
     screen.kind === "review" && screen.item.kind !== "pair"
       ? screen.item.request.expiresAt
-      : screen.kind === "receipt" && screen.receipt.kind === "reply"
+      : screen.kind === "receipt" && "expiresAt" in screen.receipt
         ? screen.receipt.expiresAt
         : undefined;
   const [, tick] = useState(0);
@@ -124,7 +173,7 @@ export default function Passie() {
     : Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
 
   function returnToDemo() {
-    show({ kind: "demo" });
+    show({ kind: demo ? "demo" : "home" });
   }
 
   function render({ account, desktopCode }: Profile) {
@@ -145,27 +194,63 @@ export default function Passie() {
     if (screen.kind === "home")
       return (
         <>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={"Manage profiles, current profile " + account}
-            style={[s.row, s.card, { justifyContent: "space-between" }]}
-            onPress={() => show({ kind: "profiles" })}
-          >
-            <View style={{ flex: 1 }}>
-              <Text style={s.small}>Profile</Text>
-              <Text style={s.bold}>{account}</Text>
-            </View>
-            <Text style={[s.bold, s.accent]}>Manage profiles</Text>
-          </Pressable>
-          <Heading title="Proton Pass">
-            Connect a private bridge to grant or revoke an agent’s read access to a vault.
-          </Heading>
-          <Button
-            title="Manage live access"
-            variant="primary"
-            icon="arrow"
-            onPress={() => show({ kind: "live" })}
+          <AccountButton
+            key={account}
+            id={account}
+            disabled={busy}
+            open={() => {
+              if (!locking.current) show({ kind: "profiles" });
+            }}
           />
+          <Heading
+            title={desktopCode ? "Review access" : "Pair your workstation"}
+          >
+            {desktopCode
+              ? "Scan or paste a signed request. You control actual tokens in Proton Pass."
+              : "Run the pairing command in the Passie CLI, then scan the QR or paste the link. Pairing gives no vault access."}
+          </Heading>
+          {desktopCode ? (
+            <Code title="Workstation fingerprint" value={desktopCode} />
+          ) : (
+            <Text selectable style={s.code}>
+              node index.js pair --profile {account}
+            </Text>
+          )}
+          <Button
+            title="Scan QR code"
+            icon="scan"
+            variant="primary"
+            onPress={() =>
+              run(async () => {
+                const granted =
+                  permission?.granted || (await requestCamera()).granted;
+                if (granted) show({ kind: "scan" });
+                else
+                  setNotice(
+                    "Enable camera access in device settings or paste a link instead.",
+                  );
+              })
+            }
+          />
+          <Button
+            title="Paste Passie link"
+            icon="paste"
+            onPress={() => inspect(Clipboard.getStringAsync())}
+          />
+          <AccessHistory id={account} />
+          {legacy === account && (
+            <Button
+              title="Previous connection"
+              onPress={() => show({ kind: "live" })}
+            />
+          )}
+          {desktopCode && (
+            <Button
+              title="Forget workstation"
+              variant="quiet"
+              onPress={() => show({ kind: "forget" })}
+            />
+          )}
           <View style={s.card}>
             <Text style={s.bold}>Offline demo</Text>
             <Text style={s.body}>
@@ -179,16 +264,21 @@ export default function Passie() {
       return (
         <>
           <Heading title="Scan a QR code">
-            Point the camera at the {label} demo QR on your workstation.
+            Scan the pairing or request QR for {label}.
           </Heading>
           {permission?.granted && (
             <View style={s.scanner}>
               <CameraView
                 style={{ flex: 1 }}
                 barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
-                onBarcodeScanned={busy ? undefined : ({ data }) => inspect(data)}
+                onBarcodeScanned={
+                  busy ? undefined : ({ data }) => inspect(data)
+                }
                 onMountError={() =>
-                  show({ kind: "demo" }, "Camera unavailable. Paste a Passie link instead.")
+                  show(
+                    { kind: "home" },
+                    "Camera unavailable. Paste a Passie link instead.",
+                  )
                 }
               />
             </View>
@@ -201,8 +291,9 @@ export default function Passie() {
       return (
         <>
           <Heading title="Forget workstation?">
-            This removes the pairing and this phone’s {label} demo key. To reconnect, forget this
-            profile on the workstation too, then pair again.
+            This removes the pairing and this phone’s {label} signing key. To
+            reconnect, forget this profile on the workstation too, then pair
+            again.
           </Heading>
           <Button
             title="Forget this device"
@@ -220,6 +311,56 @@ export default function Passie() {
 
     if (screen.kind === "review") {
       const { item } = screen;
+      if (item.kind === "vault") {
+        const r = item.request;
+        const decide = (decision: "approve" | "decline") =>
+          run(async () => {
+            const receipt = await confirm(item, account, decision);
+            if (receipt) show({ kind: "receipt", receipt });
+            else
+              setNotice("Biometric confirmation cancelled. No decision sent.");
+          }, "Check the account and deadline or ask for a fresh request.");
+        return (
+          <>
+            <Heading title="Review vault request">
+              Compare the code and scope with the request you expected. This
+              signs your decision only.
+            </Heading>
+            <View style={s.card}>
+              <Row title="Passie profile" value={account} />
+              <Row title="Agent" value={r.agent} />
+              <Row title="Purpose" value={r.purpose} />
+              <Row title="Vault" value={r.vault} />
+              <Row
+                title="Permission"
+                value="Viewer · all items in this vault"
+              />
+              <Row
+                title="Requested duration"
+                value={r.durationMinutes + " minutes"}
+              />
+              <Row title="Reply within" value={clock} />
+              <Code title="Request code" value={r.code} />
+            </View>
+            <Text style={s.body}>
+              You must create any token separately in Proton Pass. Never send a
+              token in chat.
+            </Text>
+            <Button
+              title="Approve request"
+              variant="primary"
+              disabled={expired}
+              onPress={() => decide("approve")}
+            />
+            <Button
+              title="Reject request"
+              disabled={expired}
+              onPress={() => decide("decline")}
+            />
+            <Button title="Close" variant="quiet" onPress={close} />
+          </>
+        );
+      }
       const test = item.kind === "practice";
       const pair = item.kind === "pair";
       return (
@@ -232,9 +373,11 @@ export default function Passie() {
           <View style={s.card}>
             <View style={s.row}>
               <Icon name="desktop" />
-              <Text style={s.bold}>{pair ? item.peer.name : item.request.name}</Text>
+              <Text style={s.bold}>
+                {pair ? "Agent workstation" : item.request.name}
+              </Text>
             </View>
-            <Row title="Demo profile" value={label} />
+            <Row title="Passie profile" value={label} />
             {!pair && (
               <>
                 <Row title="Vault" value="Example" />
@@ -249,7 +392,11 @@ export default function Passie() {
             />
           </View>
           <View style={s.stack}>
-            {expired && <Text style={s.error}>The reply window closed. Start a new request.</Text>}
+            {expired && (
+              <Text style={s.error}>
+                The reply window closed. Start a new request.
+              </Text>
+            )}
             <Button
               variant="primary"
               disabled={expired}
@@ -275,11 +422,14 @@ export default function Passie() {
                 }, "Unable to approve. Check the deadline or start a new request.")
               }
             />
-            <Button title={expired ? "Close" : "Decline"} onPress={returnToDemo} />
+            <Button
+              title={expired ? "Close" : "Decline"}
+              onPress={returnToDemo}
+            />
             {!pair && !test && (
               <Text style={s.small}>
-                Declining sends nothing. Cancel the pending demo in the CLI. To revoke real access
-                use Manage live access.
+                Declining sends nothing. Cancel the pending demo in the CLI. To
+                revoke real access open Proton Pass.
               </Text>
             )}
           </View>
@@ -293,8 +443,8 @@ export default function Passie() {
         return (
           <>
             <Heading title="Practice complete">
-              The simulated workstation decrypted and verified your signed reply on this phone. No
-              data left the app.
+              The simulated workstation decrypted and verified your signed reply
+              on this phone. No data left the app.
             </Heading>
             <Button title="Done" variant="primary" onPress={returnToDemo} />
           </>
@@ -302,13 +452,25 @@ export default function Passie() {
       const pair = receipt.kind === "pair";
       return (
         <>
-          <Heading title={pair ? "Finish pairing" : "Reply ready"}>
+          <Heading
+            title={
+              pair
+                ? "Finish pairing"
+                : receipt.kind === "decision"
+                  ? receipt.approved
+                    ? "Request approved"
+                    : "Request rejected"
+                  : "Reply ready"
+            }
+          >
             {pair
               ? "Paste the pairing response into the waiting terminal, then enter the phone fingerprint below."
-              : "Paste the encrypted reply into the original chat or workstation prompt before time runs out."}
+              : receipt.kind === "decision"
+                ? "Copy the signed receipt into the original chat before the deadline. It contains no token and grants no access. Open the request in Access history for the Proton Pass steps."
+                : "Paste the encrypted reply into the original chat or workstation prompt before time runs out."}
           </Heading>
           <View style={s.card}>
-            <Row title="Demo profile" value={label} />
+            <Row title="Passie profile" value={label} />
             {pair ? (
               <Code title="Phone fingerprint" value={receipt.code} />
             ) : (
@@ -319,13 +481,25 @@ export default function Passie() {
             <Button
               variant="primary"
               disabled={expired}
-              title={copied ? "Copied" : pair ? "Copy pairing response" : "Copy encrypted reply"}
+              title={
+                copied
+                  ? "Copied"
+                  : pair
+                    ? "Copy pairing response"
+                    : receipt.kind === "decision"
+                      ? "Copy signed receipt"
+                      : "Copy encrypted reply"
+              }
               icon={copied ? "check" : "paste"}
               onPress={() =>
                 run(async () => {
-                  if (receipt.kind === "reply" && receipt.expiresAt <= Date.now() / 1000)
+                  if (
+                    "expiresAt" in receipt &&
+                    receipt.expiresAt <= Date.now() / 1000
+                  )
                     throw Error();
-                  if (!(await Clipboard.setStringAsync(receipt.text))) throw Error();
+                  if (!(await Clipboard.setStringAsync(receipt.text)))
+                    throw Error();
                   setCopied(true);
                 }, "Unable to copy. Check the deadline and clipboard permissions.")
               }
@@ -338,7 +512,9 @@ export default function Passie() {
 
     return (
       <>
-        <Heading title={desktopCode ? "Ready for requests" : "Pair your workstation"}>
+        <Heading
+          title={desktopCode ? "Ready for requests" : "Pair your workstation"}
+        >
           {desktopCode
             ? "Scan a request or paste the link your agent sent you."
             : "Start pairing in the Passie CLI, then scan the code or paste the pairing link."}
@@ -347,7 +523,8 @@ export default function Passie() {
           <View style={s.row}>
             <Icon name="desktop" />
             <Text style={s.bold}>
-              {label} · {desktopCode ? "Demo workstation" : "No device paired"}
+              {label} ·{" "}
+              {desktopCode ? "Paired workstation" : "No device paired"}
             </Text>
           </View>
           {desktopCode ? (
@@ -368,9 +545,13 @@ export default function Passie() {
             variant="primary"
             onPress={() =>
               run(async () => {
-                const granted = permission?.granted || (await requestCamera()).granted;
+                const granted =
+                  permission?.granted || (await requestCamera()).granted;
                 if (granted) show({ kind: "scan" });
-                else setNotice("Enable camera access in device settings or paste a link instead.");
+                else
+                  setNotice(
+                    "Enable camera access in device settings or paste a link instead.",
+                  );
               })
             }
           />
@@ -383,7 +564,9 @@ export default function Passie() {
             title="Try a practice request"
             icon="arrow"
             variant="quiet"
-            onPress={() => run(async () => show({ kind: "review", item: practice(account) }))}
+            onPress={() =>
+              run(async () => show({ kind: "review", item: practice(account) }))
+            }
           />
           <Button title="Back" onPress={close} />
           {desktopCode && (
@@ -405,7 +588,9 @@ export default function Passie() {
         ref={scroll}
         contentContainerStyle={s.content}
       >
-        <Header badge={demo ? "DEMO" : screen.kind === "live" ? "LIVE" : undefined} />
+        <Header
+          badge={demo ? "DEMO" : screen.kind === "live" ? "LIVE" : undefined}
+        />
         {notice && (
           <Text accessibilityRole="alert" style={s.error}>
             {notice}
@@ -417,7 +602,9 @@ export default function Passie() {
         </View>
         <View style={{ marginTop: "auto", gap: 5 }}>
           <Text style={[s.small, { textAlign: "center" }]}>
-            {demo ? "Offline demo · No real vault access" : "Never share keys or pairing QR codes."}
+            {demo
+              ? "Offline demo · No real vault access"
+              : "Never share keys or pairing QR codes."}
           </Text>
           <Text style={[s.small, { textAlign: "center", fontSize: 12 }]}>
             Passie v{expo.version}

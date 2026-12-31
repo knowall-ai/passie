@@ -10,7 +10,11 @@ If a real credential has been exposed, revoke it at its issuer immediately. End 
 
 This is a pre-release research prototype. Reports against the latest main branch are welcome. There are no supported production releases. Do not use Passie to transport real passwords, signing keys, recovery material or access tokens.
 
-## Live Proton Pass bridge
+## Phone consent
+
+A signed vault decision confirms a response from the paired phone. The request contains readable labels chosen by the agent. A label does not prove which Proton account or vault the requester controls. Passie does not issue, receive or revoke tokens in this flow. Its device-only history contains request metadata and manual reports. Verify all permissions, expiry and deletion in Proton. Keep personal information out of links and never send credentials through chat.
+
+## Previous experimental Proton Pass bridge
 
 Treat the issuer computer as a vault administrator. Isolate it from the agent and public infrastructure. It needs an authenticated Proton Pass CLI session and private HTTPS. The mobile app cannot create tokens or log into Proton. It can ask the bridge to grant or revoke viewer access to all items in one configured vault for one existing agent.
 

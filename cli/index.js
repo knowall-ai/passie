@@ -17,7 +17,7 @@ function stateFile() {
   return join(directory, (legacy ? account : "profile-" + account) + ".json");
 }
 const usage =
-  "node index.js pair|request|verify|cancel|forget [--profile name] (1–32 lowercase letters, digits or hyphens, starting with a letter)";
+  "node index.js pair|request|verify|vault-request|vault-verify|cancel|forget [--profile name] (1–32 lowercase letters, digits or hyphens, starting with a letter)";
 class UsageError extends Error {}
 
 // Only hold the profile lock for synchronous file access and verification.
@@ -134,7 +134,7 @@ async function pair() {
       unpaired(state);
       return { desktop, phone };
     });
-    console.log("Phone paired for this demo profile.");
+    console.log("Phone paired for this profile.");
   });
 }
 
@@ -159,7 +159,7 @@ async function request() {
   transaction((state) => {
     const { desktop, phone } = requirePaired(state);
     if (state.pending)
-      throw new UsageError("Run verify or cancel before requesting again.");
+      throw new UsageError("Verify or cancel the current request first.");
     pending = protocol.createRequest(desktop, phone, randomBytes, account);
     details = inspect({ ...state, pending });
     return { desktop, phone, pending };
@@ -186,6 +186,53 @@ async function verify() {
   });
 }
 
+async function vaultRequest() {
+  console.log("Request details are readable. Use non-sensitive labels only.");
+  await readLines(async (read) => {
+    const agent = await read("Agent name");
+    const vault = await read("Vault name");
+    const minutes = await read("Viewer duration in minutes (60–4320)");
+    if (!/^[1-9]\d{1,3}$/.test(minutes) || Number(minutes)<60 || Number(minutes)>4320)
+      throw new UsageError("Choose a whole number of minutes from 60 to 4320.");
+    const purpose = await read("Purpose");
+    const scope = {agent, vault, purpose, durationMinutes:Number(minutes), role:"viewer"};
+    let link, details;
+    transaction((state) => {
+      const { desktop, phone } = requirePaired(state);
+      if (state.pending)
+        throw new UsageError("Verify or cancel the current request first.");
+      link = protocol.createVaultRequest(desktop,phone,randomBytes,scope,account);
+      details = protocol.inspectVaultRequest(link,desktop.publicKey,phone,account);
+      return { desktop, phone, pending:{link} };
+    });
+    await display(link, details.code);
+    console.log("Viewer only ·", agent, "·", vault, "·", minutes, "minutes");
+    console.log("Purpose:",purpose);
+    console.log("Reply before",new Date(details.expiresAt * 1000).toISOString());
+    console.log("Use vault-verify or cancel. Consent alone grants no access.");
+  });
+}
+
+async function vaultVerify() {
+  await readLines(async (read) => {
+    const receipt = await read("Paste the signed decision receipt.");
+    let decision;
+    transaction((state) => {
+      const {desktop,phone,pending} = requirePaired(state);
+      if (!pending) throw new UsageError("No pending request.");
+      decision = protocol.verifyVaultReceipt(pending.link,receipt,desktop.publicKey,phone,account);
+      protocol.inspectVaultRequest(pending.link,desktop.publicKey,phone,account);
+      return {desktop,phone};
+    });
+    if (decision === "decline") {
+      console.log("Verified decline. No access granted.");
+      process.exitCode = 2;
+    } else {
+      console.log("Verified consent only. No access granted.");
+    }
+  });
+}
+
 async function main() {
   if (
     ![3, 5].includes(process.argv.length) ||
@@ -194,7 +241,7 @@ async function main() {
   )
     throw new UsageError(usage);
   console.log(
-    "Passie · Offline demo ·",
+    "Passie · Offline ·",
     account,
   );
   switch (command) {
@@ -204,6 +251,10 @@ async function main() {
       return request();
     case "verify":
       return verify();
+    case "vault-request":
+      return vaultRequest();
+    case "vault-verify":
+      return vaultVerify();
     case "cancel":
       transaction((state) => {
         const { desktop, phone } = requirePaired(state);

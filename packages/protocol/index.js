@@ -1,4 +1,4 @@
-// Offline, synthetic demo only. This protocol never accepts caller-supplied credentials.
+// Offline demo and signed decisions only. This protocol never issues credentials.
 // Each signed message has a distinct prefix and a fixed number of ASCII fields.
 const nacl = require("tweetnacl");
 const base64 = require("base64-js");
@@ -10,6 +10,8 @@ const pairPrefix = "passie:pair/v1.";
 const phonePrefix = "passie:paired/v1.";
 const requestPrefix = "passie:request/v1.";
 const replyPrefix = "passie:reply/v1.";
+const vaultPrefix = "passie:vault/v1.";
+const decisionPrefix = "passie:decision/v1.";
 const now = () => Math.floor(Date.now() / 1000);
 
 function check(ok) {
@@ -266,6 +268,85 @@ function verifyReply(pending, reply, desktop, phone, account = "personal") {
   return true;
 }
 
+// A decision is bound to a signed request. Neither message authorises a
+// provider action. Metadata is readable. Keep these distinct from demo links.
+function validateScope(scope) {
+  const keys = ["agent", "vault", "purpose", "durationMinutes", "role"];
+  check(scope && typeof scope === "object" &&
+    Reflect.ownKeys(scope).length === keys.length &&
+    keys.every(key => Object.hasOwn(scope, key)));
+  const { agent, vault, role, durationMinutes, purpose } = scope;
+  check(role === "viewer" && Number.isInteger(durationMinutes) &&
+    durationMinutes >= 60 && durationMinutes <= 4320);
+  for (const value of [agent, vault, purpose]) {
+    check(typeof value === "string" && !/[a-zA-Z0-9_-]{40,}/.test(value));
+  }
+  for (const label of [agent, vault]) {
+    check(typeof label === "string" && label.trim() === label &&
+      /^[a-zA-Z0-9][a-zA-Z0-9_. -]{0,79}$/.test(label));
+  }
+  check(typeof purpose === "string" && purpose.trim() === purpose &&
+    /^[a-zA-Z0-9][a-zA-Z0-9 _.,'()!?/-]{0,139}$/.test(purpose));
+}
+
+function encodeLabel(text) {
+  return encode(Uint8Array.from(text, c => c.charCodeAt(0)));
+}
+
+function decodeLabel(text) {
+  return String.fromCharCode(...decode(text, Math.floor(text.length * 3 / 4)));
+}
+
+function createVaultRequest(desktop, phone, randomBytes, scope, account = "personal") {
+  decode(phone, 32);
+  check(phone !== desktop.publicKey);
+  validateScope(scope);
+  const message = vaultPrefix + [
+    profile(account), desktop.publicKey, phone, encode(randomBytes(16)),
+    now() + lifetime, scope.role, scope.durationMinutes,
+    encodeLabel(scope.agent), encodeLabel(scope.vault), encodeLabel(scope.purpose),
+  ].join(".");
+  return signedLink(message, desktop);
+}
+
+function inspectVaultRequest(link, desktop, phone, account = "personal") {
+  const [claimed, sender, receiver, id, deadline, role, minutes,
+    agent, vault, purpose, signature] = fields(link, vaultPrefix, 11);
+  check(profile(account) === claimed && desktop === sender &&
+    phone === receiver && sender !== receiver);
+  decode(receiver, 32);
+  decode(id, 16);
+  verifyLink(link, signature, sender);
+  check(/^\d{10}$/.test(deadline) && /^[1-9]\d{1,3}$/.test(minutes));
+  const expiresAt = Number(deadline);
+  const time = now();
+  check(expiresAt > time && expiresAt <= time + lifetime);
+  const scope = {
+    agent: decodeLabel(agent), vault: decodeLabel(vault), purpose: decodeLabel(purpose),
+    durationMinutes: Number(minutes), role,
+  };
+  validateScope(scope);
+  return { ...scope, account, id, expiresAt, code: code(ascii(link)) };
+}
+
+function decisionMessage(link, decision) {
+  check(decision === "approve" || decision === "decline");
+  return decisionPrefix + decision + "." + encode(nacl.hash(ascii(link)));
+}
+
+function decideVaultRequest(link, desktop, phone, decision, account = "personal") {
+  inspectVaultRequest(link, desktop, phone.publicKey, account);
+  return signedLink(decisionMessage(link, decision), phone);
+}
+
+function verifyVaultReceipt(link, receipt, desktop, phone, account = "personal") {
+  inspectVaultRequest(link, desktop, phone, account);
+  const [decision, , signature] = fields(receipt, decisionPrefix, 3);
+  check(receipt === decisionMessage(link, decision) + "." + signature);
+  verifyLink(receipt, signature, phone);
+  return decision;
+}
+
 module.exports = {
   isProfileId,
   scope,
@@ -280,4 +361,8 @@ module.exports = {
   inspectRequest,
   approveRequest,
   verifyReply,
+  createVaultRequest,
+  inspectVaultRequest,
+  decideVaultRequest,
+  verifyVaultReceipt,
 };

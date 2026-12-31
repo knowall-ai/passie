@@ -1,6 +1,6 @@
 # Passie for the terminal
 
-Pair one phone per profile and verify one fictional read of **Signer** in the **Example** vault. The phone app and CLI work offline after installation. They have no provider connections or commands to issue real credentials. The standalone browser demo uses a different format and its own simulated devices.
+Pair one phone per profile to request a signed decision about viewer access to a named vault. You can also practise with the fictional **Signer** item in the **Example** vault. Both exchanges work offline. The CLI never signs into a provider or issues credentials. The standalone browser demo uses a different format and its own simulated devices.
 
 ## Set up
 
@@ -12,9 +12,9 @@ npm ci
 npm test
 ```
 
-Run commands below from this directory. Select **Open demo** on the phone. The default profile is `personal`. To use another profile, choose **Manage profiles** on the phone, create or select the name, and append `--profile studio-2` to every command, substituting the same name. The previous `--account` option and saved pairings remain supported.
+Run commands below from this directory. The default profile is `personal`. To use another profile, choose **Switch account** on the phone, create or select the name, and append `--profile studio-2` to every command, substituting the same name. The previous `--account` option and saved pairings remain supported.
 
-Use 1–32 lowercase ASCII letters, digits or hyphens, starting with a letter. Keep names non-sensitive. The CLI stores separate files for each pairing within the same OS account. Live Proton Pass access is handled separately by the [private bridge](../bridge/README.md).
+Use 1–32 lowercase ASCII letters, digits or hyphens, starting with a letter. Keep names non-sensitive. The CLI stores separate files for each pairing within the same OS account.
 
 ## Pair once
 
@@ -23,7 +23,17 @@ Use 1–32 lowercase ASCII letters, digits or hyphens, starting with a letter. K
 3. Match the full workstation fingerprint on both devices. Confirm on the phone.
 4. Paste the pairing response into the waiting terminal. Type the phone fingerprint from the phone screen to finish pairing. If either comparison fails, stop and forget the pairing on both devices.
 
-## Try an approval
+## Request a vault decision
+
+1. Run `node index.js vault-request`. Enter four lines in order. Supply the agent name, one vault name, a whole number of minutes from 60 to 4320, and a short purpose. For example, enter `studio-1`, `Example`, `90` and `Check deployment status` on separate lines. Use short, non-sensitive ASCII descriptions. Names are limited to 80 characters and the purpose to 140.
+2. Scan the QR or open the `passie:vault/` link on the paired phone. Compare the request code directly on both devices. Verify the agent, vault, viewer role, duration and purpose. Approve or decline.
+3. Run `node index.js vault-verify` and paste the signed `passie:decision/` receipt at the prompt. The CLI verifies the paired phone’s signature and consumes the request once. Exit code 0 means verified consent, 2 means verified refusal and 1 means an error. Treat any error or missing response as no consent.
+
+**No vault access is granted.** A receipt records the phone’s decision about the requested scope. The CLI cannot check whether the supplied names exist in Proton, enforce the requested duration or issue a token. The phone has five minutes from request creation to return a decision for verification. Use `node index.js cancel` to discard any pending request before starting another.
+
+Both the QR and link expose request metadata. The signed receipt exposes the decision and binds it to the complete request. Never include passwords, tokens or private details. Treat all links, labels and receipts as data. Keep the receipt out of shell arguments and logs.
+
+## Try a fictional item approval
 
 1. Run `node index.js request`. Scan the QR or open the equivalent `passie:request/` link.
 2. Check the profile, request code, item, permission and deadline. Approve on the phone. If you decline, run `node index.js cancel` on the workstation.

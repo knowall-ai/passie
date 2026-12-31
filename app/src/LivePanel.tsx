@@ -1,19 +1,35 @@
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { ActivityIndicator, AppState, Linking, Pressable, Text, View } from "react-native";
-import { change, connectedOrigin, disconnect, refresh, scanBridge, StaleStatus } from "./bridge";
+import {
+  ActivityIndicator,
+  AppState,
+  Linking,
+  Pressable,
+  Text,
+  View,
+} from "react-native";
+import {
+  change,
+  connectedOrigin,
+  disconnect,
+  refresh,
+  scanBridge,
+  StaleStatus,
+} from "./bridge";
 import { Button, Heading, Row, lime, s } from "./ui";
 
 type Details = Awaited<ReturnType<typeof refresh>>;
 type Scan = ReturnType<typeof scanBridge>;
 const failure =
-  "Access status unknown. Refresh or check Proton Pass immediately. The bridge may need pairing again.";
+  "Access status unknown. Refresh or check Proton Pass immediately. If in doubt, delete the matching agent token in Proton.";
 
 export function LivePanel({ id, close }: { id: string; close: () => void }) {
   const [origin, setOrigin] = useState<string>();
   const [details, setDetails] = useState<Details>();
   const [pending, setPending] = useState<Scan>();
-  const [mode, setMode] = useState<"loading" | "ready" | "scan" | "remove">("loading");
+  const [mode, setMode] = useState<"loading" | "ready" | "scan" | "remove">(
+    "loading",
+  );
   const [permission, request] = useCameraPermissions();
   const [warning, warn] = useState("");
   const [busy, setBusy] = useState(false);
@@ -88,7 +104,8 @@ export function LivePanel({ id, close }: { id: string; close: () => void }) {
   }, [origin, mode, details, busy]);
   const status = details?.status;
   const grant = status?.state === "idle";
-  const overdue = status?.expiresAt != null && status.expiresAt <= Date.now() / 1000;
+  const overdue =
+    status?.expiresAt != null && status.expiresAt <= Date.now() / 1000;
   return (
     <>
       <Heading title="Proton Pass">Live access · {id}</Heading>
@@ -101,13 +118,18 @@ export function LivePanel({ id, close }: { id: string; close: () => void }) {
       {mode === "loading" && !busy && (
         <>
           <Button title="Retry" onPress={() => run(reload)} />
-          <Button title="Disconnect bridge" variant="quiet" onPress={() => setMode("remove")} />
+          <Button
+            title="Disconnect bridge"
+            variant="quiet"
+            onPress={() => setMode("remove")}
+          />
         </>
       )}
       {mode === "scan" && permission?.granted ? (
         <>
           <Text style={s.body}>
-            Scan only the QR displayed by your own trusted bridge. Keep it private.
+            Scan only the QR displayed by your own trusted bridge. Keep it
+            private.
           </Text>
           <View style={s.scanner}>
             <CameraView
@@ -139,8 +161,9 @@ export function LivePanel({ id, close }: { id: string; close: () => void }) {
             <Text style={s.bold}>Trust this bridge?</Text>
             <Text style={s.body}>{pending.origin}</Text>
             <Text style={s.small}>
-              Check the full address against your trusted device. Pairing stores a private control
-              key on this phone. It grants no vault access by itself.
+              Check the full address against your trusted device. Pairing stores
+              a private control key on this phone. It grants no vault access by
+              itself.
             </Text>
           </View>
           <Button
@@ -178,8 +201,9 @@ export function LivePanel({ id, close }: { id: string; close: () => void }) {
       ) : mode === "remove" ? (
         <>
           <Text style={s.error}>
-            Disconnecting only removes the key on this phone. It cannot revoke agent access. Verify
-            revocation in Proton Pass first. Restart your bridge to invalidate copies of its key.
+            Disconnecting only removes the key on this phone. It cannot revoke
+            agent access. Verify revocation in Proton Pass first. Restart your
+            bridge to invalidate copies of its key.
           </Text>
           <Button
             disabled={busy}
@@ -201,24 +225,29 @@ export function LivePanel({ id, close }: { id: string; close: () => void }) {
           <View style={s.card}>
             <Text style={s.bold}>Connect a trusted bridge</Text>
             <Text style={s.body}>
-              On a separate trusted computer, sign in to the Proton Pass CLI. Configure the Passie
-              bridge for one existing agent and one vault. Use a private DNS record for a domain you
-              own with a publicly trusted HTTPS certificate.
+              On a separate trusted computer, sign in to the Proton Pass CLI.
+              Configure the Passie bridge for one existing agent and one vault.
+              Use a private DNS record for a domain you own with a publicly
+              trusted HTTPS certificate.
             </Text>
             <Pressable
               accessibilityRole="link"
               accessibilityLabel="Open bridge setup guide in your browser"
               onPress={() =>
                 Linking.openURL(
-                  "https://github.com/KnowAll-AI/passie/blob/feat/generic-profiles/bridge/README.md",
-                ).catch(() => warn("Open the bridge guide in the Passie repository."))
+                  "https://github.com/KnowAll-AI/passie/blob/5c90e656b7578fbd99724f873aa701bed159f803/bridge/README.md",
+                ).catch(() =>
+                  warn("Open the bridge guide in the Passie repository."),
+                )
               }
             >
-              <Text style={[s.bold, s.accent, { paddingVertical: 12 }]}>Bridge setup guide ↗</Text>
+              <Text style={[s.bold, s.accent, { paddingVertical: 12 }]}>
+                Bridge setup guide ↗
+              </Text>
             </Pressable>
             <Text style={s.small}>
-              Keep the bridge running for timed revocation. Never enter a password or paste a token
-              into Passie.
+              Keep the bridge running for timed revocation. Never enter a
+              password or paste a token into Passie.
             </Text>
           </View>
           <Button
@@ -255,7 +284,13 @@ export function LivePanel({ id, close }: { id: string; close: () => void }) {
                 <Row title="Role" value="Viewer" />
                 <Row
                   title="Bridge status"
-                  value={status.revoking ? "Revoking" : overdue ? "Check revocation" : status.state}
+                  value={
+                    status.revoking
+                      ? "Revoking"
+                      : overdue
+                        ? "Check revocation"
+                        : status.state
+                  }
                 />
                 {status.expiresAt && (
                   <Row
@@ -263,27 +298,36 @@ export function LivePanel({ id, close }: { id: string; close: () => void }) {
                     value={new Date(status.expiresAt * 1000).toLocaleString()}
                   />
                 )}
-                {grant && <Row title="Duration" value={status.durationSeconds + " seconds"} />}
+                {grant && (
+                  <Row
+                    title="Duration"
+                    value={status.durationSeconds + " seconds"}
+                  />
+                )}
               </>
             )}
             <Text style={s.small}>
-              Revoking vault access leaves the agent token intact. Check all tokens and their access
-              in Proton Pass.
+              Revoking vault access leaves the agent token intact. Check all
+              tokens and their access in Proton Pass.
             </Text>
           </View>
           {status && details && (
             <>
               {status.revoking ? (
-                <Text style={s.body}>Revocation in progress. Checking for confirmation…</Text>
+                <Text style={s.body}>
+                  Revocation in progress. Checking for confirmation…
+                </Text>
               ) : status.state === "uncertain" || overdue ? (
                 <Text style={s.error}>
-                  Access may still be active. Revoke now and check Proton Pass.
+                  Access may still be active. Delete the matching agent in
+                  Proton Pass and verify removal before the host operator runs
+                  --confirm-revoked.
                 </Text>
               ) : (
                 grant && (
                   <Text style={s.body}>
-                    Granting lets this agent read the whole vault. The bridge must stay online to
-                    revoke on time.
+                    Granting lets this agent read the whole vault. The bridge
+                    must stay online to revoke on time.
                   </Text>
                 )
               )}
@@ -299,17 +343,31 @@ export function LivePanel({ id, close }: { id: string; close: () => void }) {
                 }
                 onPress={() =>
                   run(async () => {
-                    const result = await change(details, grant ? "grant" : "revoke");
+                    const result = await change(
+                      details,
+                      grant ? "grant" : "revoke",
+                    );
                     if (result) setDetails(result);
-                    else warn("Cancelled. No change sent to the bridge.");
+                    else
+                      warn(
+                        "Cancelled. No change sent to the bridge. If biometrics are unavailable, delete the token in Proton Pass to end access.",
+                      );
                   })
                 }
               />
             </>
           )}
-          <Button title="Refresh status" disabled={busy} onPress={() => run(reload)} />
+          <Button
+            title="Refresh status"
+            disabled={busy}
+            onPress={() => run(reload)}
+          />
           {!busy && (!status || grant) && (
-            <Button title="Disconnect bridge" variant="quiet" onPress={() => setMode("remove")} />
+            <Button
+              title="Disconnect bridge"
+              variant="quiet"
+              onPress={() => setMode("remove")}
+            />
           )}
         </>
       ) : null}
@@ -325,11 +383,18 @@ export function LivePanel({ id, close }: { id: string; close: () => void }) {
               )
             }
           >
-            <Text style={[s.bold, s.accent, { textAlign: "center", padding: 12 }]}>
+            <Text
+              style={[s.bold, s.accent, { textAlign: "center", padding: 12 }]}
+            >
               Open Proton Pass ↗
             </Text>
           </Pressable>
-          <Button disabled={busy} title="Back" variant="quiet" onPress={close} />
+          <Button
+            disabled={busy}
+            title="Back"
+            variant="quiet"
+            onPress={close}
+          />
         </>
       )}
     </>

@@ -1,7 +1,10 @@
+import { clearAccessLog } from "./accessLog";
 import * as Store from "expo-secure-store";
 import { isProfileId } from "@passie/protocol";
 
-export const storage = { keychainAccessible: Store.WHEN_UNLOCKED_THIS_DEVICE_ONLY };
+export const storage = {
+  keychainAccessible: Store.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
+};
 const registryKey = "passie.profiles.v1";
 const legacy = ["personal", "knowall"];
 export function storageKey(id: string, purpose: "demo" | "bridge") {
@@ -29,7 +32,8 @@ export async function profiles(): Promise<Registry> {
   const selected = await Store.getItemAsync("passie.demo.active");
   const active = selected === "knowall" ? selected : "personal";
   const showLegacy =
-    active === "knowall" || (await Store.getItemAsync(storageKey("knowall", "demo"))) !== null;
+    active === "knowall" ||
+    (await Store.getItemAsync(storageKey("knowall", "demo"))) !== null;
   return { ids: showLegacy ? [...legacy] : ["personal"], active };
 }
 
@@ -45,7 +49,8 @@ export async function activate(id: string) {
 
 export async function addProfile(id: string) {
   const { ids } = await profiles();
-  if (!isProfileId(id) || ids.includes(id) || ids.length >= 32) throw Error("Invalid profile");
+  if (!isProfileId(id) || ids.includes(id) || ids.length >= 32)
+    throw Error("Invalid profile");
   await save({ ids: [...ids, id], active: id });
 }
 
@@ -58,6 +63,7 @@ export async function removeProfile(id: string) {
     (await Store.getItemAsync(storageKey(id, "demo"))) !== null
   )
     throw Error("Disconnect this profile first");
+  await clearAccessLog(id);
   const keep = ids.filter((value) => value !== id);
   await save({ ids: keep, active: keep[0]! });
 }
