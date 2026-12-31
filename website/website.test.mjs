@@ -32,6 +32,13 @@ test("Passie works under a subdirectory with no outside requests", async (t) => 
       const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
       assert.ok(await fits());
       assert.ok(await page.evaluate(() => [...document.images].every((img) => img.naturalWidth)));
+      const integrations = page.locator(".providers li");
+      assert.match(await integrations.first().innerText(), /Proton Pass\s*Experimental · v0\.2\.0/);
+      assert.match(await integrations.last().innerText(), /Bitwarden\s*Coming soon/);
+      assert.match(await page.innerText("#downloads"), /Demo downloads · v0\.1\.0/i);
+      for (const link of await page.locator(".downloads a").all()) {
+        assert.match(await link.getAttribute("href"), /\/v0\.1\.0\//);
+      }
       for (const link of await page.locator('a[href^="#"]').all()) {
         assert.equal(await page.locator(await link.getAttribute("href")).count(), 1);
       }
