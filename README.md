@@ -15,16 +15,23 @@
   &nbsp; · &nbsp; <a href="CONTRIBUTE.md">Contribute</a>
 </p>
 
-**Passie** is an open-source prototype from [KnowAll AI](https://knowall.ai) for approving an AI agent’s access to a single vault item from your phone.
+**Passie** is an open-source project from [KnowAll AI](https://knowall.ai). Use your phone to control a preconfigured Proton Pass agent, or explore the separate offline approval demo.
 
-Imagine you’re away from your desk and Codex needs to check a setting before a deployment. You can see which computer is asking, what it wants to read and for how long. If you approve, you can paste an encrypted reply back into the same chat.
+> [!WARNING]
+> **Experimental live access in 0.2.0.** The bridge can give an existing agent read access to **every item in a dedicated vault**. Start with fictional items. The 0.1.0 APK, browser simulator and demo CLI use fictional credentials only. Never put a token, invitation or private key in chat.
 
-> [!IMPORTANT]
-> **Prototype with fictional credentials only.** The paired app and CLI exchange real signed requests and encrypted replies. They cannot sign into Proton Pass or grant real access. Keep passwords, access tokens and private keys out of Passie and chat.
+## Connect Proton Pass
 
-## Use your phone
+1. Follow the [private bridge setup](bridge/README.md) on a trusted computer separate from the agent. Sign in to Proton there, create a dedicated short-lived agent with no initial grants, and provision its token independently. Keep the owner session off the agent’s workstation.
+2. In the [phone app](app/README.md), use **Manage profiles** to choose a profile or add your own. Each account needs its own isolated bridge. Open **Manage live access** and scan the private one-use code on the trusted computer within 60 seconds.
+3. Compare the origin, agent name, vault and duration. Confirm **Grant viewer access** with biometrics. Use **Revoke access now** to end the grant early.
+4. Verify access independently in [Proton Pass](https://pass.proton.me/). The app shows the bridge’s last known state. If anything is uncertain, delete the dedicated agent in Proton and check its activity. Follow the [recovery procedure](bridge/README.md).
 
-1. Set up the [React Native app](app/README.md) and [workstation CLI](cli/README.md). Choose **Personal** or **KnowAll**. Pair each profile once, checking both device fingerprints over a trusted channel.
+The phone never receives the Proton agent token. This version does not provision an agent through chat or log into Proton directly. A grant timer is best effort and depends on the bridge and its authenticated owner session. See [Security](SECURITY.md).
+
+## Paired demo
+
+1. Set up the [React Native app](app/README.md) and [workstation CLI](cli/README.md). Choose **Open demo** and use the same profile identifier on both devices. Pair each profile once, checking both device fingerprints over a trusted channel.
 2. Ask for a demo read on the workstation. Scan the QR, open the `passie:request/` link, or paste it into the app. Review the account, device, item and deadline before confirming with biometrics.
 3. Copy the encrypted `passie:reply/` back to the original chat or CLI prompt. The workstation verifies it once. If you decline, cancel the pending request on the workstation.
 
@@ -51,6 +58,8 @@ The **five-minute** deadline to return a reply is enforced. The **one-hour** vau
 
 ## How it works
 
+The following messages belong to the offline demo. Live grants use the bridge API.
+
 | Step | What Passie does |
 | --- | --- |
 | **Request** | The workstation signs a request with a unique ID and a fresh public key for the reply. The QR code and `passie:request/` link carry the same readable request. |
@@ -63,6 +72,7 @@ The short code helps you compare screens. It grants no access. A compromised wor
 
 | Directory | Purpose |
 | --- | --- |
+| [bridge](bridge/) | Private HTTPS service for a dedicated Proton Pass agent |
 | [app](app/) | Expo and TypeScript app for iOS and Android |
 | [cli](cli/) | Workstation pairing, requests and verification |
 | [skills](skills/) | Passie skill for Codex and the offline browser demo |
@@ -72,13 +82,13 @@ The short code helps you compare screens. It grants no access. A compromised wor
 ## What’s next
 
 - **Agent tools** — an MCP integration so a local helper can perform an approved action and return only the result to the agent.
-- **Vault integrations** — starting with Proton Pass. Its [official CLI](https://developer.proton.me/pass-cli/guides/install) runs on desktop platforms. Live issuance needs a trusted integration that keeps privileged sessions off the agent’s machine.
+- **Provisioning** — safer initial token delivery and independently verified expiry across providers.
 
 Passie is an independent KnowAll AI project. It has no affiliation with Proton.
 
 ## Build from source
 
-Use Node.js 22 or later and npm.
+Use Node.js 22.13 or later and npm.
 
 ```sh
 git clone https://github.com/KnowAll-AI/passie.git

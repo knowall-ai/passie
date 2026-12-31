@@ -1,6 +1,6 @@
 # Passie releases
 
-Passie 0.1.0 is a research preview. Use generated test data only. The offline browser demo runs separately from the app and CLI.
+Passie 0.2.0 includes an experimental live bridge. Use generated test data and a mock CLI for automated verification. Include bridge tests and verify TLS, biometric cancellation and revocation on a controlled test account before production use. The offline browser demo runs separately from the app and CLI.
 
 ## Verify a candidate
 

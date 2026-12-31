@@ -4,7 +4,7 @@ Start with [the demo](README.md) and [the security policy](SECURITY.md). Use a p
 
 ## Set up
 
-Use Node.js 22 or later and npm. From the repository root run these commands.
+Use Node.js 22.13 or later and npm. From the repository root run these commands.
 
 ```sh
 npm ci
@@ -37,4 +37,8 @@ See the [app](app/README.md), [CLI](cli/README.md) and [release guide](docs/rele
 (cd app && npm ci && npm run check && npx expo export --platform all)
 ```
 
-Test both profiles. Switch accounts, reopen Passie, and confirm that the correct workstation remains paired. Verify rejection of a request from the other profile and of an already consumed reply. Test biometric cancellation and camera permission denial on device before claiming hardware support.
+Test multiple user-defined profiles. Switch accounts, reopen Passie, and confirm that the correct workstation remains paired. Verify rejection of a request from the other profile and of an already consumed reply. Test biometric cancellation and camera permission denial on device before claiming hardware support.
+
+## Live controls
+
+Read [the bridge guide](bridge/README.md). Run `cd bridge && npm ci --ignore-scripts && npm test` on an isolated development system. The tests use a mock CLI and loopback TLS. Exercise invitation expiry, profile isolation, denial, failed revocation and restart recovery. Never include real invitations or bridge keys in captures. Run `gitleaks protect --staged --redact` before committing.
