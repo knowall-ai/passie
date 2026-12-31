@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 316" width="1200" height="316" role="img" aria-labelledby="title desc">
+  <title id="title">Passie by KnowAll.ai</title>
+  <desc id="desc">A smiling lime padlock connects a workstation and a phone. Your agent asks. You decide.</desc>
+  <defs>
+    <linearGradient id="sky" x1="0" x2="1" y1=".1" y2=".7">
+      <stop stop-color="#020617"/><stop offset=".48" stop-color="#101c35"/><stop offset="1" stop-color="#020617"/>
+    </linearGradient>
+    <radialGradient id="aura">
+      <stop stop-color="#9dff0a" stop-opacity=".19"/><stop offset="1" stop-color="#9dff0a" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="lime" x2=".36" y2="1">
+      <stop stop-color="#c5ff70"/><stop offset=".6" stop-color="#9dff0a"/><stop offset="1" stop-color="#86ec09"/>
+    </linearGradient>
+    <linearGradient id="steel" x2=".87" y2="1">
+      <stop stop-color="#f8fafc"/><stop offset=".54" stop-color="#cbd5e1"/><stop offset="1" stop-color="#64748b"/>
+    </linearGradient>
+    <pattern id="dots" height="24" width="24" patternUnits="userSpaceOnUse">
+      <circle cx="12" cy="12" r="1.15" fill="#567399" opacity=".33"/>
+    </pattern>
+    <clipPath id="frame"><rect width="1200" height="316" rx="26"/></clipPath>
+  </defs>
+
+  <g clip-path="url(#frame)">
+    <rect width="1200" height="316" fill="url(#sky)"/>
+    <rect width="1200" height="316" fill="url(#dots)"/>
+    <ellipse cx="404" cy="151" rx="230" ry="206" fill="url(#aura)"/>
+    <g fill="none" stroke="#405679" stroke-width="2">
+      <path d="M-4 128H46L75 99h63M-4 188h88l25 25h55M1204 128h-46l-29-29h-67M1204 188h-88l-25 25h-55"/>
+      <path d="M210 157h91m597 0h93" stroke-dasharray="4 8" stroke-linecap="round"/>
+    </g>
+    <g fill="#7793b3"><circle cx="138" cy="99" r="4"/><circle cx="164" cy="213" r="4"/>
+      <circle cx="1062" cy="99" r="4"/><circle cx="1036" cy="213" r="4"/></g>
+    <g fill="#9dff0a"><circle cx="261" cy="157" r="4"/><circle cx="944" cy="157" r="4"/></g>
+    <g fill="#0f172a" stroke="#91a7c3" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="143" y="132" width="62" height="42" rx="6"/>
+      <path d="M135 174h78l-5 8h-68z"/>
+      <rect x="1009" y="120" width="40" height="72" rx="8"/>
+      <path d="M1023 184h12"/>
+      <path d="m162 147 6 6-6 6m12 0h10m835-4 7 7 13-15" fill="none" stroke="#9dff0a"/>
+    </g>
+  </g>
+
+  <!-- Passie -->
+  <g transform="translate(401 158) rotate(-7)">
+    <path d="M-43-14v-28a43 43 0 0 1 86 0v28" stroke="#34435a" stroke-width="22" fill="none"/>
+    <path d="M-43-18v-28a43 43 0 0 1 86 0v28" stroke="url(#steel)" stroke-width="18" fill="none"/>
+    <rect x="-77" y="-34" width="154" height="124" rx="36" fill="#477e10"/>
+    <rect x="-77" y="-40" width="154" height="124" rx="36" fill="url(#lime)"/>
+    <g fill="#071324">
+      <rect x="-36" y="-2" width="15" height="24" rx="7.5"/>
+      <rect x="21" y="-2" width="15" height="24" rx="7.5"/>
+    </g>
+    <path d="M-22 39q22 24 44 0" fill="none" stroke="#071324" stroke-width="9" stroke-linecap="round"/>
+    <path d="M75-92q2 19 19 20-17 2-19 20-2-18-19-20 17-1 19-20" fill="#9dff0a"/>
+  </g>
+  <g font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif">
+    <text x="521" y="104" font-size="25" font-weight="600" fill="#b9c9df">by KnowAll<tspan fill="#9dff0a">.ai</tspan></text>
+    <text x="515" y="197" font-size="107" font-weight="800" letter-spacing="-5" fill="#f8fafc">Passie</text>
+    <text x="520" y="246" font-size="27" font-weight="600" fill="#e2e8f0">Your agent asks. <tspan fill="#9dff0a">You decide.</tspan></text>
+  </g>
+</svg>
