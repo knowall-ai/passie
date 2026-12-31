@@ -40,7 +40,7 @@ export type Receipt =
 
 // Only display public pairing metadata. Load the phone key from SecureStore on demand.
 async function load(account: Account): Promise<Device | null> {
-  const json = await Store.getItemAsync(deviceKey(account));
+  const json = await Store.getItemAsync(deviceKey(account), storage);
   return json === null ? null : JSON.parse(json);
 }
 
@@ -53,7 +53,7 @@ export async function openProfile(selection?: Account): Promise<Profile> {
 }
 
 export async function forget(account: Account) {
-  await Store.deleteItemAsync(deviceKey(account));
+  await Store.deleteItemAsync(deviceKey(account), storage);
 }
 
 function check(link: string, device: Device, account: Account) {
@@ -189,7 +189,7 @@ export async function confirm(
       });
     } catch (err) {
       // No receipt was released. Undo only this reservation, never a newer pairing.
-      if ((await Store.getItemAsync(deviceKey(account))) === reserved)
+      if ((await Store.getItemAsync(deviceKey(account), storage)) === reserved)
         await Store.setItemAsync(deviceKey(account), previous, storage);
       throw err;
     }
