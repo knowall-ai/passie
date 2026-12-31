@@ -16,6 +16,8 @@ The browser demo shares its source with the offline skill in [src](../src/). It 
 
 Run `npm run test:website` with Google Chrome installed, or set `CHROME_PATH` to a Chromium executable. Playwright serves the build from a simulated subdirectory, intercepts network requests and checks the landing page and demo at three widths. It is a development dependency only.
 
+Set `PASSIE_SCREENSHOTS=1` when running the browser tests to refresh the desktop and phone previews in `docs/images/`.
+
 ## Before publishing
 
 - Check keyboard navigation and narrow phone layouts. Try the preview, then test approval, refusal, cancellation and an invalid reply in the full browser demo.

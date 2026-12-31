@@ -6,7 +6,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Passie — Your agent asks. You decide.</title>
-  <meta name="description" content="Grant or revoke an AI agent’s access to a Proton Pass vault from your phone. Explore Passie’s experimental private bridge or try the offline demo. Bitwarden coming soon.">
+  <meta name="description" content="Review a vault request on your phone. Approve or decline in Passie, then manage tokens yourself in Proton Pass. Bitwarden coming soon.">
   <meta name="theme-color" content="#020617">
   <link rel="icon" href="./assets/icon.png">
   <link rel="preload" href="./assets/mulish.woff2" as="font" type="font/woff2" crossorigin>
@@ -51,11 +51,11 @@
         <div class="lead">
           <p class="eyebrow"><span class="dot"></span> Open-source prototype</p>
           <h1 id="headline">Your agent asks.<br><span>You decide.</span></h1>
-          <p class="summary">Passie integrates with Proton Pass through a private bridge. Grant or revoke your AI agent’s read access to one vault from your phone.</p>
-          <ul class="providers" aria-label="Password manager integrations">
+          <p class="summary">Scan a QR code or open a Passie link to approve or decline a request on your phone. You create and delete access tokens yourself in Proton Pass.</p>
+          <ul class="providers" aria-label="Password managers">
             <li>
               <svg aria-hidden="true"><use href="#key"/></svg>
-              <span>Proton Pass<small>Experimental · v0.2.0</small></span>
+              <span>Proton Pass<small>Manual access</small></span>
             </li>
             <li>
               <svg aria-hidden="true"><use href="#shield"/></svg>
@@ -64,9 +64,9 @@
           </ul>
           <div class="actions">
             <a class="button primary" href="./demo/index.html">Try the demo<svg aria-hidden="true"><use href="#arrow"/></svg></a>
-            <a class="button" href="#how">Bridge setup<svg aria-hidden="true"><use href="#arrow"/></svg></a>
+            <a class="button" href="#how">How it works<svg aria-hidden="true"><use href="#arrow"/></svg></a>
           </div>
-          <p class="notice"><svg aria-hidden="true"><use href="#shield"/></svg>The demo uses fictional credentials only.</p>
+          <p class="notice"><svg aria-hidden="true"><use href="#shield"/></svg>Approval alone grants no access. Never paste a token into chat.</p>
         </div>
 
         <div class="art">
@@ -99,10 +99,10 @@
                 <h2>Access request</h2>
                 <p>Example workstation</p>
                 <dl>
-                  <div><dt><svg aria-hidden="true"><use href="#profile"/></svg>Profile</dt><dd>KnowAll</dd></div>
+                  <div><dt><svg aria-hidden="true"><use href="#profile"/></svg>Agent</dt><dd>Studio</dd></div>
                   <div><dt><svg aria-hidden="true"><use href="#lock"/></svg>Vault</dt><dd>Example</dd></div>
-                  <div><dt><svg aria-hidden="true"><use href="#key"/></svg>Item</dt><dd>Signer</dd></div>
-                  <div><dt><svg aria-hidden="true"><use href="#shield"/></svg>Access</dt><dd>Read only</dd></div>
+                  <div><dt><svg aria-hidden="true"><use href="#key"/></svg>Duration</dt><dd>1 hour</dd></div>
+                  <div><dt><svg aria-hidden="true"><use href="#shield"/></svg>Access</dt><dd>Vault viewer</dd></div>
                 </dl>
                 <button type="button" class="primary" id="approve"><svg aria-hidden="true"><use href="#check"/></svg>Approve demo</button>
                 <button type="button" id="decline">Decline</button>
@@ -122,26 +122,26 @@
     </section>
 
     <section class="container section" id="how">
-      <p class="eyebrow">How it works · Experimental v0.2.0</p>
-      <h2>Connect Proton Pass.</h2>
+      <p class="eyebrow">How it works · In development</p>
+      <h2>Review a vault request.</h2>
       <ol class="steps">
         <li>
           <svg aria-hidden="true"><use href="#terminal"/></svg>
-          <h3>Set up a private bridge</h3>
-          <p>Sign in to the Proton Pass CLI on a trusted computer separate from the agent. Configure one existing agent and a dedicated vault for its task.</p>
+          <h3>Open the request</h3>
+          <p>Pair your workstation with Passie and compare fingerprints. Scan the request QR code, or tap the <code>passie:vault/</code> link on the same phone.</p>
         </li>
         <li>
           <svg aria-hidden="true"><use href="#phone"/></svg>
-          <h3>Approve on your phone</h3>
-          <p>Choose a profile and scan the bridge’s private QR code to pair. Check the agent, vault and duration. Confirm with biometrics to let the agent read every item in that vault.</p>
+          <h3>Approve or decline</h3>
+          <p>Check the code, agent, task, vault and duration. Confirm your choice on your phone and return the signed decision to the paired CLI. The receipt records your answer.</p>
         </li>
         <li>
           <svg aria-hidden="true"><use href="#lock"/></svg>
-          <h3>Revoke when done</h3>
-          <p>End access from your phone when the task is finished. The bridge also schedules a revoke after 1–15 minutes. Keep it online and signed in, then verify removal in Proton Pass.</p>
+          <h3>Manage access in Proton Pass</h3>
+          <p>Only if you approve, create a short-lived viewer token manually for the intended vault. It covers every item in that vault. Delete the token in Proton Pass when the task ends.</p>
         </li>
       </ol>
-      <a class="text-link" href="https://github.com/KnowAll-AI/passie/blob/5c90e656b7578fbd99724f873aa701bed159f803/bridge/README.md">Read the bridge setup guide<svg aria-hidden="true"><use href="#external"/></svg></a>
+      <a class="text-link" href="https://proton.me/support/pass-access-tokens">Read Proton’s access token guide<svg aria-hidden="true"><use href="#external"/></svg></a>
     </section>
 
     <section id="downloads" class="band">
@@ -170,24 +170,24 @@
       <div>
         <p class="eyebrow">FAQ</p>
         <h2>Before you try it.</h2>
-        <a class="text-link" href="https://github.com/KnowAll-AI/passie/blob/5c90e656b7578fbd99724f873aa701bed159f803/SECURITY.md">Read the security model<svg aria-hidden="true"><use href="#external"/></svg></a>
+        <a class="text-link" href="https://github.com/KnowAll-AI/passie/blob/main/SECURITY.md">Read the security model<svg aria-hidden="true"><use href="#external"/></svg></a>
       </div>
       <div>
         <details>
-          <summary>Do I sign in to Proton Pass on my phone?</summary>
-          <p>No. The experimental v0.2.0 app pairs with a private bridge on a trusted computer. That computer holds the Proton Pass session. The bridge can change real vault permissions. Never share passwords, tokens or bridge QR codes in chat.</p>
+          <summary>Does approving a request give the agent access?</summary>
+          <p>No. Passie signs your decision on the phone. The paired workstation verifies it. Passie does not sign in to Proton Pass, issue tokens or grant access automatically. Keep passwords and tokens out of Passie and chat.</p>
         </details>
         <details>
           <summary>When does access end?</summary>
-          <p>The scheduled revoke is when the bridge tries to remove vault access. Proton token expiry is separate. Revoking access leaves the token intact. Check Proton Pass if the expiry is unknown or revocation is uncertain. Removing access cannot recover secrets already copied.</p>
+          <p>The requested duration is a proposal. Set the expiry yourself in Proton Pass under Settings → Access tokens. Delete the token there when you finish. Declining a new request leaves existing tokens unchanged.</p>
         </details>
         <details>
           <summary>Do I need a phone for the demo?</summary>
           <p>The browser demo simulates both devices in one tab. Its requests and replies only work there. To test biometrics on a phone, install the app and generate requests with the workstation CLI.</p>
         </details>
         <details>
-          <summary>Can I switch profiles?</summary>
-          <p>Yes. In v0.2.0, create your own profiles and switch between them. Each remembers its pairing. Run a separate private bridge for each Proton account. You can find the steps in the <a href="https://github.com/KnowAll-AI/passie/blob/5c90e656b7578fbd99724f873aa701bed159f803/app/README.md">phone setup guide</a>.</p>
+          <summary>What can I send back to the agent?</summary>
+          <p>Return only the signed decision receipt to the paired workstation for verification. It contains your choice and no credentials. Keep sensitive details out of QR codes and request links because their contents are readable.</p>
         </details>
         <details>
           <summary>Can I use Bitwarden yet?</summary>

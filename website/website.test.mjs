@@ -29,12 +29,25 @@ test("Passie works under a subdirectory with no outside requests", async (t) => 
       });
       await page.goto(root + "index.html");
       await page.evaluate(() => document.fonts.ready);
+      if (process.env.PASSIE_SCREENSHOTS === "1" && width !== 320) {
+        await page.screenshot({
+          fullPage: true,
+          path: `docs/images/website-${width === 390 ? "mobile" : "desktop"}.png`,
+        });
+      }
       const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
       assert.ok(await fits());
       assert.ok(await page.evaluate(() => [...document.images].every((img) => img.naturalWidth)));
       const integrations = page.locator(".providers li");
-      assert.match(await integrations.first().innerText(), /Proton Pass\s*Experimental · v0\.2\.0/);
+      assert.match(await integrations.first().innerText(), /Proton Pass\s*Manual access/);
       assert.match(await integrations.last().innerText(), /Bitwarden\s*Coming soon/);
+      const landing = await page.locator("main").textContent();
+      assert.doesNotMatch(landing, /bridge|automatically grant|scheduled revok/i);
+      assert.match(landing, /approve or decline/i);
+      assert.match(landing, /Never paste a token into chat/);
+      assert.match(landing, /Approval alone grants no access/);
+      assert.match(landing, /Delete the token in Proton Pass/);
+      assert.match(landing, /passie:vault\//);
       assert.match(await page.innerText("#downloads"), /Demo downloads · v0\.1\.0/i);
       for (const link of await page.locator(".downloads a").all()) {
         assert.match(await link.getAttribute("href"), /\/v0\.1\.0\//);
