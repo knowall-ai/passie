@@ -53,7 +53,7 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-test("new profiles open directly on pairing with no practice mode", async () => {
+test("new profiles open on request actions without CLI instructions", async () => {
   await render(<Passie />);
   expect(
     screen.getByText("Passie v" + expo.version, { exact: false }),
@@ -65,11 +65,12 @@ test("new profiles open directly on pairing with no practice mode", async () => 
     "studio-a",
   );
   await press("Create account");
-  expect(await screen.findByText("Pair your workstation")).toBeTruthy();
+  expect(await screen.findByText("Review access")).toBeTruthy();
+  expect(screen.getByText("Scan QR code")).toBeTruthy();
+  expect(screen.getByText("Paste Passie link")).toBeTruthy();
   expect(
-    screen.getByText("node index.js pair --profile studio-a"),
-  ).toBeTruthy();
-  expect(screen.queryByText(/demo|practice/i)).toBeNull();
+    screen.queryByText(/demo|practice|workstation|node index/i),
+  ).toBeNull();
   expect(authenticateAsync).not.toHaveBeenCalled();
 }, 20000);
 
@@ -157,9 +158,10 @@ test("opening a pairing link stops at explicit review", async () => {
   jest.mocked(Linking.getInitialURL).mockResolvedValue(link);
   await render(<Passie />);
   expect(await screen.findByText(parsePairing(link).code)).toBeTruthy();
+  expect(screen.getByText("Trust this agent?")).toBeTruthy();
   expect(authenticateAsync).not.toHaveBeenCalled();
   await press("Decline");
-  expect(screen.getByText("Pair your workstation")).toBeTruthy();
+  expect(screen.getByText("Review access")).toBeTruthy();
 });
 
 test("permission denial and malformed clipboard content produce safe guidance", async () => {
@@ -167,7 +169,9 @@ test("permission denial and malformed clipboard content produce safe guidance", 
   await press("Scan QR code");
   expect(await screen.findByText(/Enable camera access/)).toBeTruthy();
   await press("Paste Passie link");
-  expect(await screen.findByText(/Check the pairing link/)).toBeTruthy();
+  expect(
+    await screen.findByText(/ask your agent for a connection link/),
+  ).toBeTruthy();
   expect(authenticateAsync).not.toHaveBeenCalled();
 });
 

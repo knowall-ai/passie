@@ -1,6 +1,6 @@
 # Passie on iOS and Android
 
-Use the camera or a Passie link to review a request. Only a signed decision leaves the app when you copy a receipt. No desktop bridge is needed for this flow.
+Select **Scan QR code** or **Paste Passie link** to review a request. Only a signed decision leaves the app when you copy a receipt. No desktop bridge is needed for this flow.
 
 ## Switch Passie accounts
 
@@ -10,7 +10,7 @@ To create a profile, choose **Add account**, enter a profile ID and select **Cre
 
 Choose **Switch account → Edit profile** to give the active profile an optional display name and username, which can be a Proton email. The circular avatar defaults to initials such as **BW** for **Blake Woods**. You can also select a preset. These preferences stay on this phone and are excluded from QR codes and pairing links. Entering a username does not sign you in. The account identifier used in pairing and approvals stays the same.
 
-To remove a profile, first revoke any live access, disconnect any previous bridge and forget its workstation. Choose **Switch account → Manage accounts**, tap **Remove** beside the account, then confirm **Remove from this phone**. Keep at least one profile.
+To remove a profile, first revoke any live access, disconnect any previous bridge and choose **Forget agent**. Choose **Switch account → Manage accounts**, tap **Remove** beside the account, then confirm **Remove from this phone**. Keep at least one profile.
 
 ## Review a vault request
 
@@ -35,7 +35,7 @@ npm run android
 
 Use a native build with enrolled biometrics for the cross-device flow. iOS development requires macOS and Xcode. Android development requires the Android SDK. To check the JavaScript bundles without a device, run `npx expo export --platform all`.
 
-## Pair a workstation
+## Connect an agent
 
 Start with [CLI pairing](../cli/README.md#pair-once). Select the same profile on both devices. Compare fingerprints directly on trusted displays. Use the in-app scanner, open the printed `passie:` link, or copy it and select **Paste Passie link**. Passie reads the clipboard only when you ask.
 

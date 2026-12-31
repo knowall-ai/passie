@@ -111,7 +111,7 @@ export async function confirm(
   const result = await authenticateAsync({
     promptMessage:
       item.kind === "pair"
-        ? "Pair " + account + " workstation"
+        ? "Trust agent for " + account
         : item.kind === "vault"
           ? (decision === "approve" ? "Approve " : "Decline ") +
             account +

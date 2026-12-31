@@ -106,8 +106,8 @@ export default function Passie() {
         show(
           { kind: "home" },
           active.desktopCode
-            ? "Request unavailable. Check the profile, paired device and deadline. Ask for a fresh request if needed."
-            : "Pair this profile first. Check the pairing link and selected profile.",
+            ? "Request unavailable. Check the profile, trusted agent and deadline. Ask for a fresh request if needed."
+            : "Check your profile and ask your agent for a connection link first.",
         );
       }
     });
@@ -192,20 +192,10 @@ export default function Passie() {
               if (!locking.current) show({ kind: "profiles" });
             }}
           />
-          <Heading
-            title={desktopCode ? "Review access" : "Pair your workstation"}
-          >
-            {desktopCode
-              ? "Scan or paste a signed request. You control actual tokens in Proton Pass."
-              : "Run the pairing command in the Passie CLI, then scan the QR or paste the link. Pairing gives no vault access."}
+          <Heading title="Review access">
+            Scan a QR code or paste a link from your agent. Manage tokens in
+            Proton Pass.
           </Heading>
-          {desktopCode ? (
-            <Code title="Workstation fingerprint" value={desktopCode} />
-          ) : (
-            <Text selectable style={s.code}>
-              node index.js pair --profile {account}
-            </Text>
-          )}
           <Button
             title="Scan QR code"
             icon="scan"
@@ -235,11 +225,14 @@ export default function Passie() {
             />
           )}
           {desktopCode && (
-            <Button
-              title="Forget workstation"
-              variant="quiet"
-              onPress={() => show({ kind: "forget" })}
-            />
+            <>
+              <Code title="Trusted agent fingerprint" value={desktopCode} />
+              <Button
+                title="Forget agent"
+                variant="quiet"
+                onPress={() => show({ kind: "forget" })}
+              />
+            </>
           )}
         </>
       );
@@ -247,7 +240,7 @@ export default function Passie() {
       return (
         <>
           <Heading title="Scan a QR code">
-            Scan the pairing or request QR for {label}.
+            Scan a connection or request QR code for {label}.
           </Heading>
           {permission?.granted && (
             <View style={s.scanner}>
@@ -273,10 +266,10 @@ export default function Passie() {
     if (screen.kind === "forget")
       return (
         <>
-          <Heading title="Forget workstation?">
-            This removes the pairing and this phone’s {label} signing key. To
-            reconnect, forget this profile on the workstation too, then pair
-            again.
+          <Heading title="Forget agent?">
+            This removes the trusted agent and this phone’s {label} signing key.
+            To reconnect, remove this profile on the agent too, then request a
+            new connection link.
           </Heading>
           <Button
             title="Forget this device"
@@ -347,18 +340,16 @@ export default function Passie() {
       const pair = item.kind === "pair";
       return (
         <>
-          <Heading title={pair ? "Pair workstation?" : "Review request"}>
-            Check the code directly on your workstation. Decline if any
-            character differs.
+          <Heading title={pair ? "Trust this agent?" : "Review request"}>
+            Compare this code with your agent over a trusted channel. Decline if
+            any character differs.
             {!pair &&
               " This example uses fictional data and grants no vault access."}
           </Heading>
           <View style={s.card}>
             <View style={s.row}>
               <Icon name="desktop" />
-              <Text style={s.bold}>
-                {pair ? "Agent workstation" : "Paired workstation"}
-              </Text>
+              <Text style={s.bold}>{pair ? "New agent" : "Trusted agent"}</Text>
             </View>
             <Row title="Passie profile" value={label} />
             {!pair && (
@@ -370,7 +361,7 @@ export default function Passie() {
               </>
             )}
             <Code
-              title={pair ? "Workstation fingerprint" : "Request code"}
+              title={pair ? "Agent fingerprint" : "Request code"}
               value={pair ? item.peer.code : item.request.code}
             />
           </View>
@@ -383,13 +374,15 @@ export default function Passie() {
             <Button
               variant="primary"
               disabled={expired}
-              title={pair ? "Codes match · Pair" : "Approve example read"}
+              title={
+                pair ? "Codes match · Trust agent" : "Approve example read"
+              }
               onPress={() =>
                 run(async () => {
                   const receipt = await confirm(item, account);
                   if (!receipt) {
                     setNotice(
-                      "Approval cancelled. Pairing and approval require strong biometrics on this device.",
+                      "Approval cancelled. Connections and approvals require strong biometrics on this device.",
                     );
                     return;
                   }
@@ -418,7 +411,7 @@ export default function Passie() {
           <Heading
             title={
               pair
-                ? "Finish pairing"
+                ? "Finish connecting"
                 : receipt.kind === "decision"
                   ? receipt.approved
                     ? "Request approved"
@@ -427,10 +420,10 @@ export default function Passie() {
             }
           >
             {pair
-              ? "Paste the pairing response into the waiting terminal, then enter the phone fingerprint below."
+              ? "Return the connection response to your agent. Check the phone fingerprint below before confirming on the other device."
               : receipt.kind === "decision"
                 ? "Copy the signed receipt into the original chat before the deadline. It contains no token and grants no access. Open the request in Access history for the Proton Pass steps."
-                : "This example reply grants no access. Paste it into the original workstation prompt before time runs out."}
+                : "This example reply grants no access. Paste it into the original agent prompt before time runs out."}
           </Heading>
           <View style={s.card}>
             <Row title="Passie profile" value={label} />
@@ -448,7 +441,7 @@ export default function Passie() {
                 copied
                   ? "Copied"
                   : pair
-                    ? "Copy pairing response"
+                    ? "Copy connection response"
                     : receipt.kind === "decision"
                       ? "Copy signed receipt"
                       : "Copy encrypted reply"
@@ -495,7 +488,7 @@ export default function Passie() {
         </View>
         <View style={{ marginTop: "auto", gap: 5 }}>
           <Text style={[s.small, { textAlign: "center" }]}>
-            Never share keys or pairing QR codes.
+            Never share passwords or access tokens in chat.
           </Text>
           <Text style={[s.small, { textAlign: "center", fontSize: 12 }]}>
             Passie v{expo.version}
