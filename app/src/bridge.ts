@@ -11,8 +11,10 @@ export type Status = {
   vault: string;
   role: "viewer";
   durationSeconds: number;
+  revoking: boolean;
   state: "idle" | "active" | "uncertain";
   expiresAt: number | null;
+  tokenExpiresAt?: number | null;
   nonce: string;
 };
 type View = { origin: string; profile: string; status: Status };
@@ -20,8 +22,8 @@ const tokenPattern = /^[a-zA-Z0-9_-]{43}$/;
 const labelPattern = /^[a-zA-Z0-9][a-zA-Z0-9_. -]{0,79}$/;
 
 function validateOrigin(value: unknown): asserts value is string {
-  // Only canonical HTTPS DNS names and IPv4 literals. Reject userinfo,
-  // whitespace, escapes, path components and alternate numeric spellings.
+  // Release builds use the platform's default TLS trust. Require a DNS name
+  // suitable for public certification, even on a private LAN or VPN.
   if (typeof value !== "string" || value.length > 267) throw Error("Invalid origin");
   const parts = /^https:\/\/([a-z0-9.-]+)(?::([1-9][0-9]{0,4}))?$/.exec(value);
   const host = parts?.[1];
@@ -32,14 +34,12 @@ function validateOrigin(value: unknown): asserts value is string {
   )
     throw Error("Invalid origin");
   const labels = host.split(".");
-  const valid = labels.every(
-    (piece) => /^(?:0|[1-9][0-9]{0,2})$/.test(piece) && Number(piece) <= 255,
-  );
+  const suffix = labels[labels.length - 1]!;
   if (
-    valid
-      ? labels.length !== 4
-      : !/^[a-z]/.test(labels[labels.length - 1]!) ||
-        labels.some((piece) => !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(piece))
+    labels.length < 2 ||
+    !/^(?:[a-z]{2,63}|xn--[a-z0-9-]+)$/.test(suffix) ||
+    /^(?:local|localhost|internal|lan|home|arpa|onion|invalid|test|example)$/.test(suffix) ||
+    labels.some((piece) => !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(piece))
   )
     throw Error("Invalid host");
 }
@@ -67,6 +67,8 @@ function parseStatus(json: string): Status {
     typeof s.nonce !== "string" ||
     !tokenPattern.test(s.nonce) ||
     s.role !== "viewer" ||
+    typeof s.revoking !== "boolean" ||
+    (s.revoking && s.state !== "uncertain") ||
     !["idle", "uncertain", "active"].includes(s.state) ||
     !Number.isSafeInteger(s.durationSeconds) ||
     s.durationSeconds < 60 ||
@@ -85,10 +87,20 @@ function parseStatus(json: string): Status {
     role: s.role,
     durationSeconds: s.durationSeconds,
     state: s.state,
+    revoking: s.revoking,
     expiresAt: s.expiresAt,
+    // Optional metadata must never prevent the owner from revoking access.
+    tokenExpiresAt:
+      Number.isSafeInteger(s.tokenExpiresAt) &&
+      s.tokenExpiresAt > 0 &&
+      s.tokenExpiresAt < 10_000_000_000
+        ? s.tokenExpiresAt
+        : null,
     nonce: s.nonce,
   };
 }
+
+export class StaleStatus extends Error {}
 
 async function request(
   auth: Credential,
@@ -112,6 +124,7 @@ async function request(
       credentials: "omit",
       signal: controller.signal,
     });
+    if (result.status === 409 && nonce) throw new StaleStatus();
     if (result.status !== 200 || result.redirected || result.url !== url) throw Error("Rejected");
     return await result.text();
   } finally {
@@ -175,18 +188,18 @@ export function scanBridge(text: string, profile: string) {
   // Keep the QR string and bearer out of React props, navigation and logs.
   return {
     origin: auth.origin,
-    async connect(): Promise<View | null> {
-      if (!(await authorise("Connect " + profile + " to the Proton Pass bridge"))) return null;
+    async connect(): Promise<boolean> {
+      if (!(await authorise("Connect " + profile + " to the Proton Pass bridge"))) return false;
       const { ids } = await current(profile);
       for (const id of ids) {
         const existing = await connectedOrigin(id);
         if (existing && (existing === auth.origin || id === profile)) throw Error("Already paired");
       }
+      // The invitation is spent at exchange. Persist its replacement before
+      // any status read so a timeout cannot strand the pairing.
       const controller = await exchange(auth);
-      const status = await call(controller);
-      await current(profile);
       await Store.setItemAsync(storageKey(profile, "bridge"), JSON.stringify(controller), storage);
-      return { profile, origin: auth.origin, status };
+      return true;
     },
   };
 }
@@ -200,7 +213,8 @@ export async function refresh(profile: string): Promise<View> {
 
 export async function change(view: View, action: "grant" | "revoke"): Promise<View | null> {
   const { profile, origin, status } = view;
-  if ((action === "grant") !== (status.state === "idle")) throw Error("Invalid action");
+  if (status.revoking || (action === "grant") !== (status.state === "idle"))
+    throw Error("Invalid action");
   if (
     !(await authorise(
       (action === "grant" ? "Grant " + status.durationSeconds + "s" : "Revoke") +

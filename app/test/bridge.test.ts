@@ -15,7 +15,7 @@ jest.mock("expo-local-authentication", () => ({ authenticateAsync: jest.fn() }))
 
 const auth = jest.mocked(authenticateAsync);
 const network = jest.mocked(fetch);
-const origin = "https://issuer.example.test:9443";
+const origin = "https://issuer.example.org:9443";
 const token = randomBytes(32).toString("base64url");
 function qr(host = origin, key = token) {
   return (
@@ -39,6 +39,7 @@ function pairReply(value = randomBytes(32).toString("base64url"), extra = {}) {
 function reply(state: Status["state"] = "idle", extra = {}, response = {}) {
   const data: Status = {
     state,
+    revoking: false,
     nonce: randomBytes(32).toString("base64url"),
     agent: "test-bot",
     vault: "Sample",
@@ -70,12 +71,13 @@ test("scan is inert until biometrics, grant and revoke use only the bound nonce"
   expect(JSON.stringify(pending)).not.toContain(token);
   expect(network).not.toHaveBeenCalled();
   auth.mockResolvedValueOnce({ success: false, error: "user_cancel" });
-  expect(await pending.connect()).toBeNull();
+  expect(await pending.connect()).toBe(false);
   expect(mockStore.size).toBe(0);
   expect(network).not.toHaveBeenCalled();
   const controller = pairReply();
   const idle = reply();
-  const view = (await pending.connect())!;
+  expect(await pending.connect()).toBe(true);
+  const view = await refresh("personal");
   expect(network).toHaveBeenCalledWith(
     origin + "/v1/status",
     expect.objectContaining({ redirect: "error", method: "GET", credentials: "omit" }),
@@ -118,13 +120,20 @@ test("scan is inert until biometrics, grant and revoke use only the bound nonce"
 
 test("reject invalid URLs, redirects, changed scope and invalid status", async () => {
   for (const host of [
-    "http://issuer.example.test",
+    "http://issuer.example.org",
     "https://issuer.test/a",
     "https://a@b.test",
     "https://evil.test?x",
     "https://evil.test#frag",
     "https://evil.test\\path",
     "https://127.1",
+    "https://192.168.1.2:4433",
+    "https://bridge.local",
+    "https://bridge",
+    "https://bridge.lan",
+    "https://bridge.localhost",
+    "https://bridge.internal",
+    "https://bridge.example.test",
     "https://evil.test:99999",
     "https://%65vil.test",
     "https://evil..test",
@@ -137,19 +146,21 @@ test("reject invalid URLs, redirects, changed scope and invalid status", async (
   await expect(pending.connect()).rejects.toThrow();
   pairReply(undefined, { redirected: true });
   await expect(pending.connect()).rejects.toThrow();
-  pairReply();
-  reply("idle", {}, { redirected: true });
-  await expect(pending.connect()).rejects.toThrow();
-  pairReply();
-  reply("idle", { role: "editor" });
-  await expect(pending.connect()).rejects.toThrow();
-  pairReply();
-  reply("idle", { durationSeconds: 901 });
-  await expect(pending.connect()).rejects.toThrow();
   expect(mockStore.size).toBe(0);
   pairReply();
+  expect(await pending.connect()).toBe(true);
+  reply("idle", {}, { redirected: true });
+  await expect(refresh("personal")).rejects.toThrow();
+  reply("idle", { role: "editor" });
+  await expect(refresh("personal")).rejects.toThrow();
+  reply("idle", { durationSeconds: 901 });
+  await expect(refresh("personal")).rejects.toThrow();
+  reply("idle", { revoking: true });
+  await expect(refresh("personal")).rejects.toThrow();
+  reply("active", { revoking: undefined });
+  await expect(refresh("personal")).rejects.toThrow();
   reply();
-  const view = (await pending.connect())!;
+  const view = await refresh("personal");
   reply("active", { agent: "other" });
   await expect(change(view, "grant")).rejects.toThrow();
   reply("active", {}, { status: 409 });
@@ -159,7 +170,8 @@ test("reject invalid URLs, redirects, changed scope and invalid status", async (
 test("profiles isolate live authority, reject cross-profile use and allow emergency revoke", async () => {
   pairReply();
   reply("uncertain");
-  const view = (await scanBridge(qr(), "personal").connect())!;
+  await scanBridge(qr(), "personal").connect();
+  const view = await refresh("personal");
   await expect(change(view, "grant")).rejects.toThrow();
   await addProfile("studio");
   await expect(refresh("personal")).rejects.toThrow();
@@ -169,11 +181,11 @@ test("profiles isolate live authority, reject cross-profile use and allow emerge
   expect(network).toHaveBeenCalledTimes(2);
   pairReply();
   reply();
-  const other = await scanBridge(
-    qr("https://another.example.test", randomBytes(32).toString("base64url")),
+  await scanBridge(
+    qr("https://another.example.org", randomBytes(32).toString("base64url")),
     "studio",
   ).connect();
-  expect(other?.profile).toBe("studio");
+  expect((await refresh("studio")).profile).toBe("studio");
   await activate("personal");
   reply();
   await change(view, "revoke");
@@ -181,5 +193,24 @@ test("profiles isolate live authority, reject cross-profile use and allow emerge
   await expect(refresh("personal")).rejects.toThrow();
   await activate("studio");
   reply();
-  expect((await refresh("studio")).origin).toBe(other?.origin);
+  expect((await refresh("studio")).origin).toBe("https://another.example.org");
+});
+
+test("a redeemed invitation is saved before any network refresh and survives failure", async () => {
+  const key = pairReply();
+  await scanBridge(qr(), "personal").connect();
+  expect(network).toHaveBeenCalledTimes(1);
+  expect([...mockStore.values()].join("")).toContain(key);
+  network.mockRejectedValueOnce(Error("timeout"));
+  await expect(refresh("personal")).rejects.toThrow();
+  reply("uncertain", { revoking: true });
+  const view = await refresh("personal");
+  expect(network).toHaveBeenLastCalledWith(
+    origin + "/v1/status",
+    expect.objectContaining({
+      headers: expect.objectContaining({ Authorization: "Bearer " + key }),
+    }),
+  );
+  await expect(change(view, "revoke")).rejects.toThrow();
+  expect(auth).toHaveBeenCalledTimes(1);
 });

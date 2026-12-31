@@ -1,4 +1,6 @@
 import { CameraView, useCameraPermissions } from "expo-camera";
+import Constants from "expo-constants";
+import { expo } from "../../app.json";
 import * as Clipboard from "expo-clipboard";
 import { type ComponentRef, useEffect, useEffectEvent, useRef, useState } from "react";
 import { ActivityIndicator, Linking, Pressable, ScrollView, Text, View } from "react-native";
@@ -16,6 +18,8 @@ import {
 import { ProfilePanel } from "../ProfilePanel";
 import { LivePanel } from "../LivePanel";
 import { Button, Code, Header, Heading, Icon, lime, Row, s } from "../ui";
+
+const build = Constants.platform?.android?.versionCode ?? Constants.platform?.ios?.buildNumber;
 
 type Screen =
   | { kind: "home" | "profiles" | "live" | "demo" | "scan" | "forget" }
@@ -411,9 +415,15 @@ export default function Passie() {
         <View style={{ gap: 22 }} pointerEvents={busy ? "none" : "auto"}>
           {profile && render(profile)}
         </View>
-        <Text style={[s.small, { marginTop: "auto", textAlign: "center" }]}>
-          {demo ? "Offline demo · No real vault access" : "Never share keys or pairing QR codes."}
-        </Text>
+        <View style={{ marginTop: "auto", gap: 5 }}>
+          <Text style={[s.small, { textAlign: "center" }]}>
+            {demo ? "Offline demo · No real vault access" : "Never share keys or pairing QR codes."}
+          </Text>
+          <Text style={[s.small, { textAlign: "center", fontSize: 12 }]}>
+            Passie v{expo.version}
+            {build ? " · Build " + build : ""}
+          </Text>
+        </View>
       </ScrollView>
     </SafeAreaView>
   );

@@ -1,7 +1,7 @@
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { ActivityIndicator, AppState, Linking, Pressable, Text, View } from "react-native";
-import { change, connectedOrigin, disconnect, refresh, scanBridge } from "./bridge";
+import { change, connectedOrigin, disconnect, refresh, scanBridge, StaleStatus } from "./bridge";
 import { Button, Heading, Row, lime, s } from "./ui";
 
 type Details = Awaited<ReturnType<typeof refresh>>;
@@ -19,6 +19,7 @@ export function LivePanel({ id, close }: { id: string; close: () => void }) {
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
   const scanning = useRef(false);
+  const pollDelay = useRef(1000);
 
   async function run(task: () => Promise<void>, error = failure) {
     if (lock.current) return;
@@ -27,7 +28,16 @@ export function LivePanel({ id, close }: { id: string; close: () => void }) {
     warn("");
     try {
       await task();
-    } catch {
+    } catch (cause) {
+      // A competing operation won the nonce. Re-read state, never retry a mutation.
+      if (cause instanceof StaleStatus) {
+        try {
+          await reload();
+          return;
+        } catch {
+          /* Report unknown status below. */
+        }
+      }
       setDetails(undefined);
       warn(error);
     } finally {
@@ -51,17 +61,31 @@ export function LivePanel({ id, close }: { id: string; close: () => void }) {
     const subscription = AppState.addEventListener("change", (state) => {
       if (state === "active") sync();
     });
-    const deadline = details?.status.expiresAt;
-    const timer =
-      deadline && details.status.state === "active" && deadline > Date.now() / 1000
-        ? setTimeout(() => sync(), Math.min(901000, deadline * 1000 - Date.now() + 1000))
-        : undefined;
-    return () => {
-      subscription.remove();
-      clearTimeout(timer);
-    };
-  }, [origin, mode, details]);
-
+    return () => subscription.remove();
+  }, [origin, mode]);
+  useEffect(() => {
+    if (!origin || mode !== "ready" || busy) return;
+    const status = details?.status;
+    if (status?.state === "idle") {
+      pollDelay.current = 1000;
+      return;
+    }
+    const remaining = (status?.expiresAt ?? 0) * 1000 - Date.now();
+    let delay: number;
+    if (status?.state === "active" && remaining > 0) {
+      pollDelay.current = 1000;
+      delay = Math.min(901000, remaining + 1000);
+    } else {
+      // Bridge revocation can take several seconds. Keep checking until
+      // idle, with a capped backoff for uncertain or unreachable bridges.
+      delay = pollDelay.current;
+      pollDelay.current = Math.min(delay * 2, 30000);
+    }
+    const timer = setTimeout(() => {
+      if (AppState.currentState !== "background") sync();
+    }, delay);
+    return () => clearTimeout(timer);
+  }, [origin, mode, details, busy]);
   const status = details?.status;
   const grant = status?.state === "idle";
   const overdue = status?.expiresAt != null && status.expiresAt <= Date.now() / 1000;
@@ -74,7 +98,12 @@ export function LivePanel({ id, close }: { id: string; close: () => void }) {
           {warning}
         </Text>
       )}
-      {mode === "loading" && !busy && <Button title="Retry" onPress={() => run(reload)} />}
+      {mode === "loading" && !busy && (
+        <>
+          <Button title="Retry" onPress={() => run(reload)} />
+          <Button title="Disconnect bridge" variant="quiet" onPress={() => setMode("remove")} />
+        </>
+      )}
       {mode === "scan" && permission?.granted ? (
         <>
           <Text style={s.body}>
@@ -95,7 +124,9 @@ export function LivePanel({ id, close }: { id: string; close: () => void }) {
                 try {
                   setPending(scanBridge(data, id));
                 } catch {
-                  warn("Invalid bridge QR. Use the code on your trusted device.");
+                  warn(
+                    "Invalid bridge QR. Use an HTTPS domain with a publicly trusted certificate.",
+                  );
                 }
               }}
             />
@@ -118,14 +149,20 @@ export function LivePanel({ id, close }: { id: string; close: () => void }) {
             variant="primary"
             onPress={() =>
               run(async () => {
-                const view = await pending.connect();
-                if (!view) {
+                const connected = await pending.connect();
+                if (!connected) {
                   warn("Connection cancelled. Strong biometrics are required.");
                   return;
                 }
-                setDetails(view);
-                setOrigin(view.origin);
+                setOrigin(pending.origin);
                 setPending(undefined);
+                try {
+                  setDetails(await refresh(id));
+                } catch {
+                  warn(
+                    "Paired. Status unavailable. Retrying automatically. Check Proton Pass before assuming access has ended.",
+                  );
+                }
               }, "Pairing failed. Check the address, certificate and existing pairings. Restart the bridge for a new one-time QR code.")
             }
           />
@@ -153,7 +190,11 @@ export function LivePanel({ id, close }: { id: string; close: () => void }) {
               })
             }
           />
-          <Button disabled={busy} title="Cancel" onPress={() => setMode("ready")} />
+          <Button
+            disabled={busy}
+            title="Cancel"
+            onPress={() => setMode(origin ? "ready" : "loading")}
+          />
         </>
       ) : mode === "ready" && !origin ? (
         <>
@@ -161,14 +202,15 @@ export function LivePanel({ id, close }: { id: string; close: () => void }) {
             <Text style={s.bold}>Connect a trusted bridge</Text>
             <Text style={s.body}>
               On a separate trusted computer, sign in to the Proton Pass CLI. Configure the Passie
-              bridge for one existing agent and one vault, then start it.
+              bridge for one existing agent and one vault. Use a private DNS record for a domain you
+              own with a publicly trusted HTTPS certificate.
             </Text>
             <Pressable
               accessibilityRole="link"
               accessibilityLabel="Open bridge setup guide in your browser"
               onPress={() =>
                 Linking.openURL(
-                  "https://github.com/KnowAll-AI/passie/blob/main/bridge/README.md",
+                  "https://github.com/KnowAll-AI/passie/blob/feat/generic-profiles/bridge/README.md",
                 ).catch(() => warn("Open the bridge guide in the Passie repository."))
               }
             >
@@ -201,12 +243,23 @@ export function LivePanel({ id, close }: { id: string; close: () => void }) {
             {status && (
               <>
                 <Row title="Agent" value={status.agent} />
+                <Row
+                  title="Proton token expiry"
+                  value={
+                    status.tokenExpiresAt
+                      ? new Date(status.tokenExpiresAt * 1000).toLocaleString()
+                      : "Unavailable"
+                  }
+                />
                 <Row title="Vault" value={status.vault} />
                 <Row title="Role" value="Viewer" />
-                <Row title="Bridge status" value={overdue ? "Check revocation" : status.state} />
+                <Row
+                  title="Bridge status"
+                  value={status.revoking ? "Revoking" : overdue ? "Check revocation" : status.state}
+                />
                 {status.expiresAt && (
                   <Row
-                    title="Scheduled revoke"
+                    title="Scheduled vault revocation"
                     value={new Date(status.expiresAt * 1000).toLocaleString()}
                   />
                 )}
@@ -214,12 +267,15 @@ export function LivePanel({ id, close }: { id: string; close: () => void }) {
               </>
             )}
             <Text style={s.small}>
-              The bridge reports its own actions. Verify actual access in Proton Pass.
+              Revoking vault access leaves the agent token intact. Check all tokens and their access
+              in Proton Pass.
             </Text>
           </View>
           {status && details && (
             <>
-              {status.state === "uncertain" || overdue ? (
+              {status.revoking ? (
+                <Text style={s.body}>Revocation in progress. Checking for confirmation…</Text>
+              ) : status.state === "uncertain" || overdue ? (
                 <Text style={s.error}>
                   Access may still be active. Revoke now and check Proton Pass.
                 </Text>
@@ -233,8 +289,14 @@ export function LivePanel({ id, close }: { id: string; close: () => void }) {
               )}
               <Button
                 variant="primary"
-                disabled={busy}
-                title={grant ? "Grant viewer access" : "Revoke access now"}
+                disabled={busy || status.revoking}
+                title={
+                  status.revoking
+                    ? "Revoking access…"
+                    : grant
+                      ? "Grant viewer access"
+                      : "Revoke access now"
+                }
                 onPress={() =>
                   run(async () => {
                     const result = await change(details, grant ? "grant" : "revoke");
