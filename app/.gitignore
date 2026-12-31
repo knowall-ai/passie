@@ -1,0 +1,8 @@
+/android/
+/ios/
+/dist/
+/expo-env.d.ts
+*.keystore
+*.jks
+*.p8
+credentials.json

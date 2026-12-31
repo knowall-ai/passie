@@ -10,7 +10,7 @@ If a real credential has been exposed, revoke it at its issuer immediately. End 
 
 This is a pre-release research prototype. Reports against the latest main branch are welcome. There are no supported production releases. Do not use Passie to transport real passwords, signing keys, recovery material or access tokens.
 
-## What the demo protects
+## Standalone browser demo
 
 The demo creates two ephemeral signing identities and a fresh response key for each request. It uses the JOSE library for signed requests and signed, encrypted replies. The receiver checks the audience, request ID, scope and deadline, accepts at most one reply and drops its reference to the request key on completion or cancellation. The short display code is a visual comparison aid. It cannot grant access.
 
@@ -23,3 +23,11 @@ Both roles run in the same browser context. There is no independent device pairi
 - Prefer performing a narrowly scoped action on a trusted machine. A compromised workstation can use or copy any credential delivered there. Never install an owner session on an agent host.
 - Distinguish the reply deadline from provider access lifetime. Enforce permission and expiry at the provider. Revoke job credentials on completion, cancellation and timeout. Handle crashes and failed revocation explicitly. Expiry cannot recall previously copied data.
 - Keep secrets and payloads out of process arguments, analytics, notifications, logs and crash reports. Verify device storage, transport, recovery and provider-specific behaviour independently before any release.
+
+## Paired phone and CLI
+
+The [paired demo](cli/README.md) uses a separate format. Each profile pins one workstation and one phone after manual fingerprint checks. Compare both fingerprints over a trusted path. The QR code or custom URI alone cannot authenticate a new device. Another app could intercept a custom link. Pairing and request metadata are readable.
+
+The mobile client keeps profile pairings in Expo SecureStore and checks biometrics for pairing and approval. This is an app-level check. The CLI stores disposable signing keys and pending state unencrypted under the current OS user. A compromised host, malicious update or restored backup can undermine these protections. Keep the demo separate from real provider credentials.
+
+Personal and KnowAll are simulated accounts. A signed request binds the selected profile to both devices. The CLI checks an encrypted response against that pending request and consumes it once. The phone’s practice mode never generates a response for the CLI. Forget a lost device on each side separately. No service handles remote revocation.

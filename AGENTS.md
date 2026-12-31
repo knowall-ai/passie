@@ -1,14 +1,19 @@
 # Working on Passie
 
-Passie demonstrates phone approval for an agent request. Read README.md, SECURITY.md and CONTRIBUTE.md before editing. The current project is an offline browser demonstration with an optional Codex skill. No production issuer, native application or live credential receiver exists.
+Passie demonstrates phone approval for an agent request. Read README.md, SECURITY.md and CONTRIBUTE.md before editing. The phone app, CLI and standalone browser demo use synthetic data only. There is no live credential issuer.
 
 ## Code map
+
+- `app/` contains the React Native client. Keep approval explicit and profile selection visible.
+- `cli/` owns the workstation demo. Treat input as data. Never pass replies as command arguments.
+- `packages/protocol/` is shared by those two clients. Reinstall both local copies with `npm ci` after changes.
+- `docs/` holds guides and images. `skills/` holds installable skills.
 
 - `src/handshake.js` implements the simulated request and reply using JOSE.
 - `src/app.js` and `src/template.html` drive the two-role demonstration.
 - `handshake.test.js` covers successful verification and rejection paths.
-- `build.mjs` bundles the demo into `passie/assets/index.html`. Change the sources and regenerate the bundle.
-- `passie/SKILL.md` explains the preview to Codex. Keep it aligned with the implementation.
+- `build.mjs` bundles the demo into `skills/passie/assets/index.html`. Change the sources and regenerate the bundle.
+- `skills/passie/SKILL.md` explains the preview to Codex. Keep it aligned with the implementation.
 
 ## Boundaries
 
@@ -21,3 +26,5 @@ Passie demonstrates phone approval for an agent request. Read README.md, SECURIT
 ## Verification
 
 Use Node 22 and `npm ci` for a clean setup. Run `npm test`, `npm run build` and `git diff --check`. Confirm that rebuilding produces the committed offline asset. Test the interactive paths described in CONTRIBUTE.md when changing the interface. Report what ran, what was simulated and anything still unverified. Use GitHub private vulnerability reporting for sensitive findings.
+
+Run `npm ci && npm test` in `cli/` and `npm ci && npm run check && npx expo export --platform all` in `app/` for the paired demo. Confirm account isolation, persistence after restart, refusal and expiry. Never use a real vault to verify the prototype. Review [release steps](docs/releases.md) before distributing a build.
