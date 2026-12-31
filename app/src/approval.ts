@@ -16,10 +16,8 @@ import {
   type Request,
 } from "@passie/protocol";
 
-export const labels = { personal: "Personal", knowall: "KnowAll" } as const;
-const activeKey = "passie.demo.active";
-const deviceKey = (account: Account) => "passie.demo." + account;
-const storage = { keychainAccessible: Store.WHEN_UNLOCKED_THIS_DEVICE_ONLY };
+import { activate, profiles, storage, storageKey } from "./profiles";
+const deviceKey = (account: Account) => storageKey(account, "demo");
 const random = (length: number) => getRandomValues(new Uint8Array(length));
 
 type Device = {
@@ -44,11 +42,10 @@ async function load(account: Account): Promise<Device | null> {
 }
 
 export async function openProfile(selection?: Account): Promise<Profile> {
-  const account =
-    selection ?? ((await Store.getItemAsync(activeKey)) === "knowall" ? "knowall" : "personal");
+  const account = selection ?? (await profiles()).active;
   const device = await load(account);
   const desktopCode = device ? fingerprint(device.desktop) : undefined;
-  if (selection) await Store.setItemAsync(activeKey, selection, storage);
+  if (selection) await activate(selection);
   return { account, desktopCode };
 }
 
@@ -106,8 +103,8 @@ export async function confirm(item: Review, account: Account): Promise<Receipt |
   const result = await authenticateAsync({
     promptMessage:
       item.kind === "pair"
-        ? "Pair " + labels[account] + " demo workstation"
-        : "Approve " + labels[account] + " demo read",
+        ? "Pair " + account + " demo workstation"
+        : "Approve " + account + " demo read",
     disableDeviceFallback: true,
     fallbackLabel: "",
     biometricsSecurityLevel: "strong",

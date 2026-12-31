@@ -27,7 +27,7 @@ export function Icon({ name, color = lime }: { name: keyof typeof iconPaths; col
   );
 }
 
-export function Header() {
+export function Header({ badge }: { badge?: "DEMO" | "LIVE" }) {
   return (
     <View style={s.row}>
       <Image
@@ -41,7 +41,7 @@ export function Header() {
           by KnowAll<Text style={s.accent}>.ai</Text>
         </Text>
       </View>
-      <Text style={s.badge}>DEMO</Text>
+      {badge && <Text style={s.badge}>{badge}</Text>}
     </View>
   );
 }
@@ -163,24 +163,6 @@ export const s = StyleSheet.create({
   primary: { backgroundColor: lime },
   secondary: { backgroundColor: card, borderColor: line, borderWidth: 1 },
   quiet: { backgroundColor: "transparent" },
-  tabs: {
-    flexDirection: "row",
-    borderRadius: 18,
-    padding: 4,
-    gap: 4,
-    backgroundColor: card,
-    borderColor: line,
-    borderWidth: 1,
-  },
-  tab: {
-    minHeight: 44,
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    padding: 8,
-    borderRadius: 14,
-  },
-  active: { backgroundColor: "#27364e" },
   scanner: {
     width: "100%",
     aspectRatio: 1,

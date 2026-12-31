@@ -10,14 +10,20 @@ const protocol = require("@passie/protocol");
 const [command, flag, profile] = process.argv.slice(2);
 const account = profile ?? "personal";
 const directory = join(homedir(), ".passie-demo");
-const file = join(directory, account + ".json");
+function stateFile() {
+  if (!protocol.isProfileId(account)) throw new UsageError(usage);
+  // Retain the v1 paths and keep new names clear of Windows reserved filenames.
+  const legacy = account === "personal" || account === "knowall";
+  return join(directory, (legacy ? account : "profile-" + account) + ".json");
+}
 const usage =
-  "node index.js pair|request|verify|cancel|forget [--account personal|knowall]";
+  "node index.js pair|request|verify|cancel|forget [--profile name] (1–32 lowercase letters, digits or hyphens, starting with a letter)";
 class UsageError extends Error {}
 
 // Only hold the profile lock for synchronous file access and verification.
 // In particular never wait for an interactive response while holding it.
 function transaction(update) {
+  const file = stateFile();
   fs.mkdirSync(directory, { mode: 0o700, recursive: true });
   const dir = fs.lstatSync(directory);
   if (
@@ -183,13 +189,13 @@ async function verify() {
 async function main() {
   if (
     ![3, 5].includes(process.argv.length) ||
-    (flag !== undefined && flag !== "--account") ||
-    !["personal", "knowall"].includes(account)
+    (flag !== undefined && !["--account", "--profile"].includes(flag)) ||
+    !protocol.isProfileId(account)
   )
     throw new UsageError(usage);
   console.log(
     "Passie · Offline demo ·",
-    account === "knowall" ? "KnowAll" : "Personal",
+    account,
   );
   switch (command) {
     case "pair":

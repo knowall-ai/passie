@@ -12,9 +12,9 @@ function workstation(t) {
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   const phone = p.generateIdentity(randomBytes);
   let desktop;
-  function run(command, answer = "", account = "personal") {
+  function run(command, answer = "", account = "personal", flag = "--account") {
     return new Promise((resolve, reject) => {
-      const args = [join(__dirname, "index.js"), command, "--account", account];
+      const args = [join(__dirname, "index.js"), command, flag, account];
       const child = spawn(process.execPath, args, {
         env: { ...process.env, HOME: home, USERPROFILE: home },
         timeout: 10000,
@@ -122,4 +122,16 @@ test("input deadline accepts only decimal milliseconds within the allowed window
     assert.equal(result.status, 1);
     assert.match(result.stderr, /Invalid input timeout/);
   }
+});
+
+test("custom --profile is isolated and invalid file names fail before storage",async t=>{
+  const {run,home,respond}=workstation(t);
+  for(const bad of ["../escape","demo.json","UPPER","-dash","a".repeat(33)]) {
+    assert.equal((await run("forget","",bad,"--profile")).status,1);
+  }
+  assert.equal(fs.existsSync(join(home,".passie-demo")),false);
+  assert.equal((await run("pair","","studio-8","--profile")).status,0);
+  assert.equal((await run("request","","studio-9","--profile")).status,1);
+  const reply=respond((await run("request","","studio-8")).output,"studio-8");
+  assert.equal((await run("verify",reply,"studio-8","--profile")).status,0);
 });

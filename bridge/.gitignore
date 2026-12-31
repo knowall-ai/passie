@@ -1,0 +1,8 @@
+*.db
+*.db-*
+*.sqlite*
+*.crt
+*.cert
+*.pem
+*.key
+config*.json

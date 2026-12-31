@@ -6,7 +6,6 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import {
   confirm,
   forget,
-  labels,
   openProfile,
   practice,
   review,
@@ -14,16 +13,19 @@ import {
   type Receipt,
   type Review,
 } from "../approval";
+import { ProfilePanel } from "../ProfilePanel";
+import { LivePanel } from "../LivePanel";
 import { Button, Code, Header, Heading, Icon, lime, Row, s } from "../ui";
 
 type Screen =
-  | { kind: "home" | "scan" | "forget" }
+  | { kind: "home" | "profiles" | "live" | "demo" | "scan" | "forget" }
   | { kind: "review"; item: Review }
   | { kind: "receipt"; receipt: Receipt };
 
 export default function Passie() {
   const [profile, setProfile] = useState<Profile>();
   const [screen, setScreen] = useState<Screen>({ kind: "home" });
+  const demo = !["home", "profiles", "live"].includes(screen.kind);
   const [permission, requestCamera] = useCameraPermissions();
   const [notice, setNotice] = useState("");
   const [copied, setCopied] = useState(false);
@@ -64,18 +66,21 @@ export default function Passie() {
         show({ kind: "review", item });
       } catch {
         show(
-          { kind: "home" },
+          { kind: "demo" },
           active.desktopCode
-            ? "Request unavailable. Check the account, paired device and deadline. Ask for a fresh request if needed."
-            : "Pair this account first. Check the pairing link and selected account.",
+            ? "Request unavailable. Check the profile, paired device and deadline. Ask for a fresh request if needed."
+            : "Pair this profile first. Check the pairing link and selected profile.",
         );
       }
     });
   }
 
+  function isDemoLink(url: string) {
+    return url.startsWith("passie:pair/") || url.startsWith("passie:request/");
+  }
   const handleLink = useEffectEvent((url: string) => {
     // Never switch a request in the middle of review or biometric confirmation.
-    if (screen.kind === "home" && url.startsWith("passie:")) inspect(url);
+    if ((screen.kind === "home" || screen.kind === "demo") && isDemoLink(url)) inspect(url);
   });
 
   useEffect(() => {
@@ -85,10 +90,10 @@ export default function Passie() {
       .then(([active, url]) => {
         if (!alive) return;
         setProfile(active);
-        if (url?.startsWith("passie:")) inspect(url, active);
+        if (url && isDemoLink(url)) inspect(url, active);
       })
       .catch(() => {
-        if (alive) setNotice("Unlock your device and reopen Passie to load your demo account.");
+        if (alive) setNotice("Unlock your device and reopen Passie to load your profile.");
       });
     return () => {
       alive = false;
@@ -114,12 +119,58 @@ export default function Passie() {
     ? "Expired"
     : Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
 
-  function home() {
-    show({ kind: "home" });
+  function returnToDemo() {
+    show({ kind: "demo" });
   }
 
   function render({ account, desktopCode }: Profile) {
-    const label = labels[account];
+    const label = account;
+    const close = () => show({ kind: "home" });
+    if (screen.kind === "profiles")
+      return (
+        <ProfilePanel
+          id={account}
+          run={run}
+          done={async () => {
+            setProfile(await openProfile());
+            close();
+          }}
+        />
+      );
+    if (screen.kind === "live") return <LivePanel id={account} close={close} />;
+    if (screen.kind === "home")
+      return (
+        <>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={"Manage profiles, current profile " + account}
+            style={[s.row, s.card, { justifyContent: "space-between" }]}
+            onPress={() => show({ kind: "profiles" })}
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={s.small}>Profile</Text>
+              <Text style={s.bold}>{account}</Text>
+            </View>
+            <Text style={[s.bold, s.accent]}>Manage profiles</Text>
+          </Pressable>
+          <Heading title="Proton Pass">
+            Connect a private bridge to grant or revoke an agent’s read access to a vault.
+          </Heading>
+          <Button
+            title="Manage live access"
+            variant="primary"
+            icon="arrow"
+            onPress={() => show({ kind: "live" })}
+          />
+          <View style={s.card}>
+            <Text style={s.bold}>Offline demo</Text>
+            <Text style={s.body}>
+              Practise approving fictional requests without connecting a vault.
+            </Text>
+            <Button title="Open demo" onPress={() => show({ kind: "demo" })} />
+          </View>
+        </>
+      );
     if (screen.kind === "scan")
       return (
         <>
@@ -133,12 +184,12 @@ export default function Passie() {
                 barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
                 onBarcodeScanned={busy ? undefined : ({ data }) => inspect(data)}
                 onMountError={() =>
-                  show({ kind: "home" }, "Camera unavailable. Paste a Passie link instead.")
+                  show({ kind: "demo" }, "Camera unavailable. Paste a Passie link instead.")
                 }
               />
             </View>
           )}
-          <Button title="Cancel" onPress={home} />
+          <Button title="Cancel" onPress={returnToDemo} />
         </>
       );
 
@@ -147,7 +198,7 @@ export default function Passie() {
         <>
           <Heading title="Forget workstation?">
             This removes the pairing and this phone’s {label} demo key. To reconnect, forget this
-            account on the workstation too, then pair again.
+            profile on the workstation too, then pair again.
           </Heading>
           <Button
             title="Forget this device"
@@ -155,11 +206,11 @@ export default function Passie() {
               run(async () => {
                 await forget(account);
                 setProfile(await openProfile(account));
-                home();
+                returnToDemo();
               })
             }
           />
-          <Button title="Cancel" variant="quiet" onPress={home} />
+          <Button title="Cancel" variant="quiet" onPress={returnToDemo} />
         </>
       );
 
@@ -179,13 +230,12 @@ export default function Passie() {
               <Icon name="desktop" />
               <Text style={s.bold}>{pair ? item.peer.name : item.request.name}</Text>
             </View>
-            <Row title="Demo account" value={label} />
+            <Row title="Demo profile" value={label} />
             {!pair && (
               <>
                 <Row title="Vault" value="Example" />
                 <Row title="Item" value="Signer" />
-                <Row title="Permission" value="Read only" />
-                <Row title="Simulated access" value="1 hour" />
+                <Row title="Permission" value="Read once" />
                 <Row title="Reply within" value={clock} />
               </>
             )}
@@ -221,7 +271,13 @@ export default function Passie() {
                 }, "Unable to approve. Check the deadline or start a new request.")
               }
             />
-            <Button title={expired ? "Close" : "Decline"} onPress={home} />
+            <Button title={expired ? "Close" : "Decline"} onPress={returnToDemo} />
+            {!pair && !test && (
+              <Text style={s.small}>
+                Declining sends nothing. Cancel the pending demo in the CLI. To revoke real access
+                use Manage live access.
+              </Text>
+            )}
           </View>
         </>
       );
@@ -236,7 +292,7 @@ export default function Passie() {
               The simulated workstation decrypted and verified your signed reply on this phone. No
               data left the app.
             </Heading>
-            <Button title="Done" variant="primary" onPress={home} />
+            <Button title="Done" variant="primary" onPress={returnToDemo} />
           </>
         );
       const pair = receipt.kind === "pair";
@@ -248,7 +304,7 @@ export default function Passie() {
               : "Paste the encrypted reply into the original chat or workstation prompt before time runs out."}
           </Heading>
           <View style={s.card}>
-            <Row title="Demo account" value={label} />
+            <Row title="Demo profile" value={label} />
             {pair ? (
               <Code title="Phone fingerprint" value={receipt.code} />
             ) : (
@@ -270,7 +326,7 @@ export default function Passie() {
                 }, "Unable to copy. Check the deadline and clipboard permissions.")
               }
             />
-            <Button title="Done" variant="quiet" onPress={home} />
+            <Button title="Done" variant="quiet" onPress={returnToDemo} />
           </View>
         </>
       );
@@ -278,19 +334,6 @@ export default function Passie() {
 
     return (
       <>
-        <View style={s.tabs}>
-          {(["personal", "knowall"] as const).map((choice) => (
-            <Pressable
-              key={choice}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: choice === account }}
-              style={[s.tab, account === choice && s.active]}
-              onPress={() => run(async () => setProfile(await openProfile(choice)))}
-            >
-              <Text style={[s.bold, account === choice && s.accent]}>{labels[choice]}</Text>
-            </Pressable>
-          ))}
-        </View>
         <Heading title={desktopCode ? "Ready for requests" : "Pair your workstation"}>
           {desktopCode
             ? "Scan a request or paste the link your agent sent you."
@@ -310,7 +353,7 @@ export default function Passie() {
           )}
           {!desktopCode && (
             <Text selectable style={[s.code, { fontSize: 15 }]}>
-              node index.js pair --account {account}
+              node index.js pair --profile {account}
             </Text>
           )}
         </View>
@@ -338,6 +381,7 @@ export default function Passie() {
             variant="quiet"
             onPress={() => run(async () => show({ kind: "review", item: practice(account) }))}
           />
+          <Button title="Back" onPress={close} />
           {desktopCode && (
             <Button
               title="Forget workstation"
@@ -352,8 +396,12 @@ export default function Passie() {
 
   return (
     <SafeAreaView style={s.page}>
-      <ScrollView ref={scroll} contentContainerStyle={s.content}>
-        <Header />
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        ref={scroll}
+        contentContainerStyle={s.content}
+      >
+        <Header badge={demo ? "DEMO" : screen.kind === "live" ? "LIVE" : undefined} />
         {notice && (
           <Text accessibilityRole="alert" style={s.error}>
             {notice}
@@ -364,7 +412,7 @@ export default function Passie() {
           {profile && render(profile)}
         </View>
         <Text style={[s.small, { marginTop: "auto", textAlign: "center" }]}>
-          Offline demo · No real vault access
+          {demo ? "Offline demo · No real vault access" : "Never share keys or pairing QR codes."}
         </Text>
       </ScrollView>
     </SafeAreaView>

@@ -12,7 +12,9 @@ npm ci
 npm test
 ```
 
-Run the commands below from this directory. Select **Personal** on the phone for the default profile. For **KnowAll**, select it on the phone and append `--account knowall` to every command. For example, run `node index.js pair --account knowall`. These are independent demo profiles on the same machine. They share the operating system's user account.
+Run commands below from this directory. Select **Open demo** on the phone. The default profile is `personal`. To use another profile, choose **Manage profiles** on the phone, create or select the name, and append `--profile studio-2` to every command, substituting the same name. The previous `--account` option and saved pairings remain supported.
+
+Use 1–32 lowercase ASCII letters, digits or hyphens, starting with a letter. Keep names non-sensitive. The CLI stores separate files for each pairing within the same OS account. Live Proton Pass access is handled separately by the [private bridge](../bridge/README.md).
 
 ## Pair once
 

@@ -53,8 +53,14 @@ function fields(value, prefix, count) {
   return parts;
 }
 
+// Identifiers appear in the signed wire format, command examples and storage keys.
+// Only accept the same canonical spelling everywhere, before any storage access.
+function isProfileId(value) {
+  return typeof value === "string" && /^[a-z][a-z0-9-]{0,31}$/.test(value);
+}
+
 function profile(account) {
-  check(account === "personal" || account === "knowall");
+  check(isProfileId(account));
   return account;
 }
 
@@ -261,6 +267,7 @@ function verifyReply(pending, reply, desktop, phone, account = "personal") {
 }
 
 module.exports = {
+  isProfileId,
   scope,
   lifetime,
   generateIdentity,

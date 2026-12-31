@@ -98,3 +98,15 @@ test("identity and pending records reject extra fields", () => {
   const pending = request();
   assert.throws(() => verify({ ...pending, extra: true }, approve(pending.link)));
 });
+
+test("only canonical IDs are signed, including custom profiles", () => {
+  for (const invalid of ["", "Case", ".","..", "hello.world", "-test", "a/b", "abc\n", "a".repeat(33), null, ["ok"]]) {
+    assert.equal(p.isProfileId(invalid),false);
+    assert.throws(()=>p.pairingLink(desktop,invalid));
+  }
+  for (const id of ["team-a", "studio2", "a".repeat(32)]) {
+    const pending=p.createRequest(desktop,phone.publicKey,randomBytes,id);
+    assert.equal(p.inspectRequest(pending.link,desktop.publicKey,phone.publicKey,id).account,id);
+    assert.throws(()=>p.approveRequest(pending.link,desktop.publicKey,phone,randomBytes,"studio"));
+  }
+});

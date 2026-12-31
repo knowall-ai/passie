@@ -11,6 +11,7 @@ import {
 } from "@passie/protocol";
 import { confirm, forget, openProfile, practice, review } from "../src/approval";
 
+import { addProfile, profiles, removeProfile } from "../src/profiles";
 const mockStore = new Map<string, string>();
 jest.mock("expo-secure-store", () => ({
   getItemAsync: async (key: string) => mockStore.get(key) ?? null,
@@ -42,7 +43,7 @@ async function pair(account: Account) {
 test("both profiles persist independently and reject each other’s requests", async () => {
   expect((await openProfile()).account).toBe("personal");
   const a = await pair("personal");
-  await openProfile("knowall");
+  await addProfile("knowall");
   const b = await pair("knowall");
   expect(await openProfile()).toEqual({
     account: "knowall",
@@ -106,4 +107,18 @@ test("practice uses disposable keys, verifies locally and cannot export an appro
   await expect(confirm(item, "knowall")).resolves.toEqual({ kind: "practice" });
   expect(mockStore.size).toBe(0);
   expect(auth).not.toHaveBeenCalled();
+});
+
+test("migrates old pairings, allows new profiles and protects existing keys", async () => {
+  const old = await pair("knowall");
+  mockStore.set("passie.demo.active", "knowall");
+  expect(await profiles()).toEqual({ active: "knowall", ids: ["personal", "knowall"] });
+  await addProfile("active");
+  await addProfile("team-2");
+  expect((await profiles()).active).toBe("team-2");
+  await expect(addProfile("team-2")).rejects.toThrow();
+  await expect(addProfile("../escape")).rejects.toThrow();
+  await expect(removeProfile("knowall")).rejects.toThrow();
+  await removeProfile("active");
+  expect((await openProfile("knowall")).desktopCode).toBe(fingerprint(old.desktop.publicKey));
 });

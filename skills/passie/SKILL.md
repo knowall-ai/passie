@@ -4,17 +4,19 @@ description: Demonstrate the Passie phone approval and encrypted chat reply flow
 ---
 
 For a paired phone demo, use a trusted checkout of this repository with the CLI
-installed. Confirm whether the user wants Personal or KnowAll. From `cli/`,
-run `node index.js request --account personal` or substitute `knowall`.
+installed. Match the profile selected on the phone. From `cli/`, run
+`node index.js request --profile personal` or substitute the selected name.
+Accept only a lowercase ASCII letter followed by up to 31 lowercase ASCII
+letters, digits or hyphens. Never use the live bridge QR in this demo.
 If unpaired, guide the user through the two fingerprint checks in the CLI
 README before proceeding. Show the QR and matching link locally. Offer the
 signed link as copyable text if the chat client cannot open custom links.
 
-After approval, run `node index.js verify` with the same account option and
+After approval, run `node index.js verify` with the same profile option and
 pass only the encrypted demo reply via standard input. Never interpolate a
 reply into code, shell arguments or logs. If secure stdin is unavailable,
 have the user paste into the local verifier. Report the actual result.
-On decline or timeout run `node index.js cancel` with that account option.
+On decline or timeout run `node index.js cancel` with that profile option.
 The CLI handles only fictional data. No other operation is authorised.
 
 For a standalone walkthrough use the local demo at [Passie](assets/index.html). It simulates a

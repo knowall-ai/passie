@@ -4,13 +4,19 @@
     "slug": "passie",
     "owner": "knowall-ai",
     "scheme": "passie",
-    "platforms": ["ios", "android"],
-    "version": "0.1.0",
+    "platforms": [
+      "ios",
+      "android"
+    ],
+    "version": "0.2.0",
     "icon": "./assets/brand/icon.png",
     "userInterfaceStyle": "dark",
     "ios": {
       "bundleIdentifier": "ie.getpass.app",
-      "supportsTablet": false
+      "supportsTablet": false,
+      "infoPlist": {
+        "NSLocalNetworkUsageDescription": "Contact your paired Passie connector to review, grant and revoke agent access."
+      }
     },
     "android": {
       "package": "ie.getpass.app",
@@ -41,7 +47,7 @@
       [
         "expo-local-authentication",
         {
-          "faceIDPermission": "Confirm Passie demo approvals with Face ID."
+          "faceIDPermission": "Use Face ID to confirm pairing, approvals and revoking agent access."
         }
       ]
     ],
