@@ -7,8 +7,9 @@ Direct runtime packages are listed below. See package-lock.json for resolved ver
 - expo, expo-camera, expo-clipboard, expo-constants, expo-crypto, expo-linking, expo-local-authentication, expo-router, expo-secure-store and expo-status-bar. Copyright (c) 2015-present 650 Industries, Inc. (aka Expo)
 - react and react-native. Copyright (c) Meta Platforms, Inc. and affiliates.
 - react-native-safe-area-context. Copyright (c) 2019 Th3rd Wave
+- react-native-gesture-handler and react-native-reanimated. Copyright (c) 2016 Software Mansion <swmansion.com>
+- react-native-worklets. Copyright (c) 2024 nobody
 - react-native-screens. Copyright (c) 2018 Software Mansion <swmansion.com>
-- react-native-svg. Copyright (c) [2015-2016] [Horcrux]
 - base64-js (protocol dependency). Copyright (c) 2014 Jameson Little
 
 Permission is hereby granted, free of charge, to any person obtaining a copy

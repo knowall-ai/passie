@@ -1,14 +1,13 @@
 import type { ReactNode } from "react";
 import { Image, Platform, Pressable, StyleSheet, Text, View } from "react-native";
-import Svg, { Path } from "react-native-svg";
 
 const iconPaths = {
-  scan: "M3 8V4H8 M16 4H21V8 M3 16V20H8 M16 20H21V16 M3 12H21",
-  paste: "M9 5H5V21H19V5H15 M9 3H15V7H9Z M9 12H15 M9 16H13",
-  check: "M4 13L10 19L21 6",
-  phone: "M6 2H18V22H6Z M11 18H13",
-  desktop: "M3 4H21V17H3Z M8 21H16 M12 17V21",
-  arrow: "M3 12H20 M13 5L20 12L13 19",
+  scan: require("../assets/icons/scan.png"),
+  paste: require("../assets/icons/paste.png"),
+  check: require("../assets/icons/check.png"),
+  phone: require("../assets/icons/phone.png"),
+  desktop: require("../assets/icons/desktop.png"),
+  arrow: require("../assets/icons/arrow.png"),
 };
 
 export const lime = "#9dff0a";
@@ -20,15 +19,11 @@ const card = "#0f172a";
 
 export function Icon({ name, color = lime }: { name: keyof typeof iconPaths; color?: string }) {
   return (
-    <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
-      <Path
-        d={iconPaths[name]}
-        strokeWidth={2}
-        stroke={color}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </Svg>
+    <Image
+      accessible={false}
+      source={iconPaths[name]}
+      style={{ width: 22, height: 22, tintColor: color }}
+    />
   );
 }
 

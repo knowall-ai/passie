@@ -36,7 +36,7 @@ test("pairing pins both generated identities and binds each to the account", () 
 
 test("only paired devices can review the signed, fixed-scope request", () => {
   const { link } = request();
-  assert.equal(inspect(link).scope, "demo:example:signer:read");
+  assert.equal(inspect(link).scope, p.scope);
   assert.equal(inspect(link).account, "personal");
   assert.throws(() => p.inspectRequest(link, other.publicKey, phone.publicKey));
   assert.throws(() =>
@@ -87,8 +87,14 @@ test("both peers reject expired requests and excessive lifetimes", (t) => {
   const reply = approve(pending.link);
   clock.mock.mockImplementation(() => time - 1000);
   assert.throws(() => inspect(pending.link));
-  clock.mock.mockImplementation(() => time + 300000);
+  clock.mock.mockImplementation(() => time + p.lifetime * 1000);
   assert.throws(() => inspect(pending.link));
   assert.throws(() => approve(pending.link));
   assert.throws(() => verify(pending, reply));
+});
+
+test("identity and pending records reject extra fields", () => {
+  assert.throws(() => p.pairingLink({ ...desktop, extra: true }));
+  const pending = request();
+  assert.throws(() => verify({ ...pending, extra: true }, approve(pending.link)));
 });

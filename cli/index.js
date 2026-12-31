@@ -63,6 +63,10 @@ async function display(link, code) {
 }
 
 async function readLines(run) {
+  const maxWait = protocol.lifetime * 1000;
+  const wait = Number(process.env.PASSIE_INPUT_TIMEOUT_MS ?? maxWait);
+  if (!Number.isInteger(wait) || wait < 1 || wait > maxWait)
+    throw new UsageError("Invalid input timeout.");
   const input = createInterface({
     input: process.stdin,
     terminal: false,
@@ -72,7 +76,12 @@ async function readLines(run) {
   try {
     await run(async (prompt) => {
       console.log(prompt);
-      const { value, done } = await lines.next();
+      let timer;
+      const timeout = new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new UsageError("Input timed out.")), wait);
+      });
+      const { value, done } = await Promise.race([lines.next(), timeout])
+        .finally(() => clearTimeout(timer));
       if (done || !value || value.length > 1024)
         throw new UsageError("Missing or invalid input.");
       return value;

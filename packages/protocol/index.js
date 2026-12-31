@@ -63,7 +63,16 @@ function generateIdentity(randomBytes) {
   return { publicKey: encode(key.publicKey), secretKey: encode(key.secretKey) };
 }
 
+function checkShape(value, field) {
+  check(
+    value && typeof value === "object" &&
+    Reflect.ownKeys(value).length === 2 &&
+    Object.hasOwn(value, field) && Object.hasOwn(value, "secretKey"),
+  );
+}
+
 function sign(message, identity) {
+  checkShape(identity, "publicKey");
   const secret = decode(identity.secretKey, 64);
   check(
     encode(nacl.sign.keyPair.fromSeed(secret.subarray(0, 32)).publicKey) ===
@@ -220,6 +229,7 @@ function approveRequest(
 }
 
 function verifyReply(pending, reply, desktop, phone, account = "personal") {
+  checkShape(pending, "link");
   const { recipient } = readRequest(pending.link, desktop, phone, account);
   const receiver = nacl.box.keyPair.fromSecretKey(
     decode(pending.secretKey, 32),
@@ -251,6 +261,8 @@ function verifyReply(pending, reply, desktop, phone, account = "personal") {
 }
 
 module.exports = {
+  scope,
+  lifetime,
   generateIdentity,
   fingerprint,
   pairingLink,

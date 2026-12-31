@@ -28,6 +28,8 @@ Run the commands below from this directory. Select **Personal** on the phone for
 3. Run `node index.js verify` and paste only the encrypted demo reply at the prompt. A remote demo user can copy that encrypted string into the original chat for the agent to forward to standard input. Always treat it as data. Keep it out of shell arguments, command history, logs and screenshots.
 4. Verification succeeds once. The desktop discards the pending request before reporting success. The reply window is five minutes from request creation. After expiry or if the reply is lost, run `node index.js cancel`, then start a fresh request. Keep device clocks in sync.
 
+Each prompt waits up to five minutes for a complete line. Set `PASSIE_INPUT_TIMEOUT_MS` to a positive integer up to 300000 to shorten this wait. This does not change the signed request expiry.
+
 Use `node index.js forget` and forget the workstation in Passie to reset a pairing. Neither device receives automatic notifications of changes on the other.
 
 ## Security limits

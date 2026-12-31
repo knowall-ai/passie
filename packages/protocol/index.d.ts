@@ -1,3 +1,5 @@
+export const scope: Request["scope"];
+export const lifetime: number;
 export type Account = "personal" | "knowall";
 export type RandomBytes = (length: number) => Uint8Array;
 export type Identity = { publicKey: string; secretKey: string };

@@ -99,3 +99,16 @@ test("CLI isolates accounts and rejects cancelled and forgotten requests", async
   assert.equal((await work("verify", second)).status, 1);
   assert.equal((await run("verify", personal)).status, 0);
 });
+
+test("an open input pipe cannot stall the CLI indefinitely", async (t) => {
+  const { home } = workstation(t);
+  const child = spawn(process.execPath, [join(__dirname, "index.js"), "verify"], {
+    env: { ...process.env, HOME: home, USERPROFILE: home, PASSIE_INPUT_TIMEOUT_MS: "50" },
+    timeout: 5000,
+  });
+  let message = "";
+  child.stderr.on("data", chunk => { message += chunk; });
+  const [status] = await require("node:events").once(child, "close");
+  assert.equal(status, 1);
+  assert.match(message, /Input timed out/);
+});
