@@ -1,0 +1,264 @@
+// Offline, synthetic demo only. This protocol never accepts caller-supplied credentials.
+// Each signed message has a distinct prefix and a fixed number of ASCII fields.
+const nacl = require("tweetnacl");
+const base64 = require("base64-js");
+
+const name = "Demo workstation";
+const scope = "demo:example:signer:read";
+const lifetime = 300;
+const pairPrefix = "passie:pair/v1.";
+const phonePrefix = "passie:paired/v1.";
+const requestPrefix = "passie:request/v1.";
+const replyPrefix = "passie:reply/v1.";
+const now = () => Math.floor(Date.now() / 1000);
+
+function check(ok) {
+  if (!ok) throw Error("Invalid, expired or untrusted Passie message");
+}
+
+function encode(bytes) {
+  return base64
+    .fromByteArray(bytes)
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
+}
+
+function decode(input, length) {
+  check(
+    typeof input === "string" && input.length === Math.ceil((length * 4) / 3),
+  );
+  const padded = input
+    .replace(/-/g, "+")
+    .replace(/_/g, "/")
+    .padEnd(Math.ceil(length / 3) * 4, "=");
+  const bytes = base64.toByteArray(padded);
+  check(bytes.length === length && encode(bytes) === input);
+  return bytes;
+}
+
+function ascii(value) {
+  check(!/[^\x21-\x7e]/.test(value));
+  return Uint8Array.from(value, (c) => c.charCodeAt(0));
+}
+
+function fields(value, prefix, count) {
+  check(
+    typeof value === "string" &&
+      value.length <= 1024 &&
+      value.startsWith(prefix),
+  );
+  const parts = value.slice(prefix.length).split(".");
+  check(parts.length === count);
+  return parts;
+}
+
+function profile(account) {
+  check(account === "personal" || account === "knowall");
+  return account;
+}
+
+function generateIdentity(randomBytes) {
+  const key = nacl.sign.keyPair.fromSeed(randomBytes(32));
+  return { publicKey: encode(key.publicKey), secretKey: encode(key.secretKey) };
+}
+
+function sign(message, identity) {
+  const secret = decode(identity.secretKey, 64);
+  check(
+    encode(nacl.sign.keyPair.fromSeed(secret.subarray(0, 32)).publicKey) ===
+      identity.publicKey,
+  );
+  check(encode(secret.subarray(32)) === identity.publicKey);
+  return nacl.sign.detached(ascii(message), secret);
+}
+
+function signedLink(message, identity) {
+  return message + "." + encode(sign(message, identity));
+}
+
+function verifyLink(link, signature, key) {
+  const message = link.slice(0, link.lastIndexOf("."));
+  check(
+    nacl.sign.detached.verify(
+      ascii(message),
+      decode(signature, 64),
+      decode(key, 32),
+    ),
+  );
+}
+
+function code(bytes) {
+  return Array.from(nacl.hash(bytes).slice(0, 8), (b) =>
+    b.toString(16).padStart(2, "0"),
+  )
+    .join("")
+    .match(/.{4}/g)
+    .join(" ")
+    .toUpperCase();
+}
+
+function fingerprint(publicKey) {
+  return code(decode(publicKey, 32));
+}
+
+// Self-signing demonstrates possession only. Both users must compare the
+// fingerprints over a trusted channel before pinning their respective peers.
+function pairingLink(desktop, account = "personal") {
+  return signedLink(
+    pairPrefix + profile(account) + "." + desktop.publicKey,
+    desktop,
+  );
+}
+
+function parsePairing(link) {
+  const [account, publicKey, signature] = fields(link, pairPrefix, 3);
+  verifyLink(link, signature, publicKey);
+  return {
+    name,
+    account: profile(account),
+    publicKey,
+    code: fingerprint(publicKey),
+  };
+}
+
+function pairingResponse(link, phone, account = "personal") {
+  const desktop = parsePairing(link);
+  check(desktop.account === account && desktop.publicKey !== phone.publicKey);
+  return signedLink(
+    phonePrefix + [account, desktop.publicKey, phone.publicKey].join("."),
+    phone,
+  );
+}
+
+function verifyPairing(link, response, account = "personal") {
+  const desktop = parsePairing(link);
+  const [claimed, receiver, phone, signature] = fields(
+    response,
+    phonePrefix,
+    4,
+  );
+  check(
+    claimed === account &&
+      desktop.account === account &&
+      receiver === desktop.publicKey &&
+      phone !== receiver,
+  );
+  verifyLink(response, signature, phone);
+  return phone;
+}
+
+function createRequest(desktop, phone, randomBytes, account = "personal") {
+  decode(phone, 32);
+  check(phone !== desktop.publicKey);
+  const box = nacl.box.keyPair.fromSecretKey(randomBytes(32));
+  const message =
+    requestPrefix +
+    [
+      profile(account),
+      desktop.publicKey,
+      phone,
+      scope,
+      encode(randomBytes(16)),
+      now() + lifetime,
+      encode(box.publicKey),
+    ].join(".");
+  return {
+    link: signedLink(message, desktop),
+    secretKey: encode(box.secretKey),
+  };
+}
+
+function readRequest(link, desktop, phone, account) {
+  const [claimed, sender, receiver, operation, id, deadline, recipient, sig] =
+    fields(link, requestPrefix, 8);
+  check(
+    profile(account) === claimed &&
+      sender === desktop &&
+      receiver === phone &&
+      phone !== desktop,
+  );
+  check(operation === scope && /^\d{10}$/.test(deadline));
+  const expiresAt = Number(deadline);
+  const time = now();
+  check(expiresAt > time && expiresAt <= time + lifetime);
+  decode(receiver, 32);
+  decode(id, 16);
+  verifyLink(link, sig, sender);
+  return {
+    request: { account, id, expiresAt, name, scope, code: code(ascii(link)) },
+    recipient: decode(recipient, 32),
+  };
+}
+
+function inspectRequest(link, desktop, phone, account = "personal") {
+  return readRequest(link, desktop, phone, account).request;
+}
+
+// The signed plaintext commits to the entire original request, including
+// the one-time response key. The receiver reconstructs the sole allowed value.
+function approval(link) {
+  return "passie:approved/v1.FAKE-DEMO-ONLY." + encode(nacl.hash(ascii(link)));
+}
+
+function approveRequest(
+  link,
+  desktop,
+  phone,
+  randomBytes,
+  account = "personal",
+) {
+  const { recipient } = readRequest(link, desktop, phone.publicKey, account);
+  const sender = nacl.box.keyPair.fromSecretKey(randomBytes(32));
+  const nonce = randomBytes(nacl.box.nonceLength);
+  const message = approval(link);
+  const body = new Uint8Array(nacl.sign.signatureLength + message.length);
+  body.set(sign(message, phone));
+  body.set(ascii(message), nacl.sign.signatureLength);
+  const box = nacl.box(body, nonce, recipient, sender.secretKey);
+  return replyPrefix + [sender.publicKey, nonce, box].map(encode).join(".");
+}
+
+function verifyReply(pending, reply, desktop, phone, account = "personal") {
+  const { recipient } = readRequest(pending.link, desktop, phone, account);
+  const receiver = nacl.box.keyPair.fromSecretKey(
+    decode(pending.secretKey, 32),
+  );
+  check(nacl.verify(recipient, receiver.publicKey));
+  const [sender, nonce, cipher] = fields(reply, replyPrefix, 3);
+  const expected = ascii(approval(pending.link));
+  const box = decode(
+    cipher,
+    nacl.box.overheadLength + nacl.sign.signatureLength + expected.length,
+  );
+  const body = nacl.box.open(
+    box,
+    decode(nonce, nacl.box.nonceLength),
+    decode(sender, 32),
+    receiver.secretKey,
+  );
+  check(
+    body && nacl.verify(body.subarray(nacl.sign.signatureLength), expected),
+  );
+  check(
+    nacl.sign.detached.verify(
+      expected,
+      body.subarray(0, nacl.sign.signatureLength),
+      decode(phone, 32),
+    ),
+  );
+  return true;
+}
+
+module.exports = {
+  generateIdentity,
+  fingerprint,
+  pairingLink,
+  parsePairing,
+  pairingResponse,
+  verifyPairing,
+  createRequest,
+  inspectRequest,
+  approveRequest,
+  verifyReply,
+};

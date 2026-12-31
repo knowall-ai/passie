@@ -3,11 +3,25 @@ name: passie
 description: Demonstrate the Passie phone approval and encrypted chat reply flow for a Codex user. Use when the user requests a Passie QR code, a Passie deep link, or a walkthrough of the approval handshake. This preview cannot grant real access.
 ---
 
-Use the local standalone demo at [Passie](assets/index.html). It simulates a
+For a paired phone demo, use a trusted checkout of this repository with the CLI
+installed. Confirm whether the user wants Personal or KnowAll. From `cli/`,
+run `node index.js request --account personal` or substitute `knowall`.
+If unpaired, guide the user through the two fingerprint checks in the CLI
+README before proceeding. Show the QR and matching link locally. Offer the
+signed link as copyable text if the chat client cannot open custom links.
+
+After approval, run `node index.js verify` with the same account option and
+pass only the encrypted demo reply via standard input. Never interpolate a
+reply into code, shell arguments or logs. If secure stdin is unavailable,
+have the user paste into the local verifier. Report the actual result.
+On decline or timeout run `node index.js cancel` with that account option.
+The CLI handles only fictional data. No other operation is authorised.
+
+For a standalone walkthrough use the local demo at [Passie](assets/index.html). It simulates a
 pre-paired phone and workstation in one browser tab using disposable keys.
 Open the request screen to show both a QR code and the matching `passie:request/`
 link. The link is a protocol preview. Use the in-page simulator for the phone.
-No native handler or live agent is included.
+The standalone format is separate from the phone and CLI protocol.
 
 Explain what would be shared and who could read it. The user can copy the
 encrypted `passie:reply/` into the simulator's workstation field and verify it.

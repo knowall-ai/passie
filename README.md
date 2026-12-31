@@ -11,7 +11,7 @@
 <p align="center">
   <a href="https://github.com/KnowAll-AI/passie/archive/refs/heads/main.zip"><strong>Download the demo</strong></a>
   &nbsp; · &nbsp; <a href="#how-it-works">How it works</a>
-  &nbsp; · &nbsp; <a href="passie/SKILL.md">Codex skill</a>
+  &nbsp; · &nbsp; <a href="skills/passie/SKILL.md">Codex skill</a>
   &nbsp; · &nbsp; <a href="CONTRIBUTE.md">Contribute</a>
 </p>
 
@@ -20,11 +20,21 @@
 Imagine you’re away from your desk and Codex needs to check a setting before a deployment. You can see which computer is asking, what it wants to read and for how long. If you approve, you can paste an encrypted reply back into the same chat.
 
 > [!IMPORTANT]
-> **The demo simulates both devices in one browser tab.** It signs and encrypts a fictional token. It has no connection to a password manager or live agent. Never paste real credentials into the demo or chat.
+> **Prototype with fictional credentials only.** The paired app and CLI exchange real signed requests and encrypted replies. They cannot sign into Proton Pass or grant real access. Keep passwords, access tokens and private keys out of Passie and chat.
+
+## Use your phone
+
+1. Set up the [React Native app](app/README.md) and [workstation CLI](cli/README.md). Choose **Personal** or **KnowAll**. Pair each profile once, checking both device fingerprints over a trusted channel.
+2. Ask for a demo read on the workstation. Scan the QR, open the `passie:request/` link, or paste it into the app. Review the account, device, item and deadline before confirming with biometrics.
+3. Copy the encrypted `passie:reply/` back to the original chat or CLI prompt. The workstation verifies it once. If you decline, cancel the pending request on the workstation.
+
+Switching between profiles keeps each pairing intact. Passie remembers the last profile and rejects requests for the other one. The phone can also run a practice request on its own. No relay, web service or background listener is required.
 
 ## Try the demo
 
-[Download the ZIP](https://github.com/KnowAll-AI/passie/archive/refs/heads/main.zip), extract it and open **`passie/assets/index.html`** in a modern browser with Web Crypto. Everything runs offline. You can leave your phone in your pocket.
+The **standalone browser demo** below simulates both roles in one tab. Its links and replies work only in the simulator. Use the CLI to generate requests for the native app.
+
+[Download the ZIP](https://github.com/KnowAll-AI/passie/archive/refs/heads/main.zip), extract it and open **`skills/passie/assets/index.html`** in a modern browser with Web Crypto. Everything runs offline. You can leave your phone in your pocket.
 
 <p align="center">
   <a href="docs/images/request.png"><img src="docs/images/request.png" width="228" alt="Step 1. Open the request link or simulate scanning the QR code."></a>
@@ -44,15 +54,24 @@ The **five-minute** deadline to return a reply is enforced. The **one-hour** vau
 | Step | What Passie does |
 | --- | --- |
 | **Request** | The workstation signs a request with a unique ID and a fresh public key for the reply. The QR code and `passie:request/` link carry the same readable request. |
-| **Approval** | The simulated phone verifies the request, signs the decision and encrypts the fictional token for the requesting workstation. |
+| **Approval** | The phone verifies the request. On approval it signs and encrypts a fictional response for the requesting workstation. |
 | **Return** | The `passie:reply/` string carries the encrypted response. The workstation checks the signature, recipient, permissions, request ID and deadline. It accepts the reply once. |
 
 The short code helps you compare screens. It grants no access. A compromised workstation could still copy a credential after decryption. See the [security model and limitations](SECURITY.md).
 
+## Repository guide
+
+| Directory | Purpose |
+| --- | --- |
+| [app](app/) | Expo and TypeScript app for iOS and Android |
+| [cli](cli/) | Workstation pairing, requests and verification |
+| [skills](skills/) | Passie skill for Codex and the offline browser demo |
+| [docs](docs/) | [Release checklist](docs/releases.md), guides and artwork |
+| [packages/protocol](packages/protocol/) | Shared phone and CLI message format |
+
 ## What’s next
 
-- **Mobile app** — a React Native and Expo client for iOS and Android, with explicit device pairing and biometric confirmation.
-- **Agent tools** — a CLI and MCP integration so a local helper can perform an approved action and return only the result to the agent.
+- **Agent tools** — an MCP integration so a local helper can perform an approved action and return only the result to the agent.
 - **Vault integrations** — starting with Proton Pass. Its [official CLI](https://developer.proton.me/pass-cli/guides/install) runs on desktop platforms. Live issuance needs a trusted integration that keeps privileged sessions off the agent’s machine.
 
 Passie is an independent KnowAll AI project. It has no affiliation with Proton.
@@ -69,7 +88,7 @@ npm test
 npm run build
 ```
 
-Open `passie/assets/index.html` to try your build. The [Passie skill](passie/SKILL.md) can guide Codex through the offline demo.
+Open `skills/passie/assets/index.html` to try your build. The [Passie skill](skills/passie/SKILL.md) can guide Codex through the offline demo.
 
 ## Get involved
 

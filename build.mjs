@@ -11,6 +11,6 @@ const result = await build({
 });
 const page = await readFile("src/template.html", "utf8");
 await writeFile(
-  "passie/assets/index.html",
+  "skills/passie/assets/index.html",
   page.replace("/*BUNDLE*/", () => result.outputFiles[0].text),
 );
