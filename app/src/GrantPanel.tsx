@@ -75,6 +75,16 @@ export function GrantPanel({
         biometricsSecurityLevel: "strong",
       });
       if (!confirmed.success) {
+        if (
+          ["not_enrolled", "not_available", "passcode_not_set"].includes(
+            confirmed.error,
+          )
+        ) {
+          setNotice(
+            "Strong biometrics are unavailable. Check device enrolment. No reply sent.",
+          );
+          return;
+        }
         setNotice(
           "Biometric check cancelled. Nothing sent. Paste the token again to approve.",
         );
@@ -103,6 +113,7 @@ export function GrantPanel({
           approved: approve,
         },
         checked.expiresAt * 1000,
+        true,
       );
 
       setDone(true);
@@ -114,7 +125,16 @@ export function GrantPanel({
       )
         throw Error();
       const sent = await sendEnvelope(checked.topic, body);
-      if (approve && sent) await reportAccess(account, id, "grant");
+      if (approve && sent) {
+        try {
+          await reportAccess(account, id, "grant");
+        } catch {
+          setNotice(
+            "Token sent. History update failed. The job may be running. Check Proton and delete the token after use.",
+          );
+          return;
+        }
+      }
       setNotice(
         !sent
           ? "Delivery uncertain. Delete any token in Proton now."

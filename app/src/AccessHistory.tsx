@@ -53,8 +53,8 @@ function Details({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const expiry = scheduledExpiry(item);
-  const transfer = item.id.startsWith("grant-");
-  const reported = item.grantReportedAt !== undefined;
+  const transfer = item.transfer === true;
+  const reported = transfer || item.grantReportedAt !== undefined;
 
   async function openProton() {
     setError("");
@@ -165,7 +165,6 @@ function Details({
             </>
           )}
           {!item.revocationReportedAt &&
-            (!transfer || reported) &&
             (confirm ? (
               <View style={s.codeBlock}>
                 <Text style={s.bold}>

@@ -121,7 +121,7 @@ test("isolated login, exact share, item permission, local job then logout withou
       assert.equal(env.PROTON_PASS_SESSION_DIR, dir);
       assert.notEqual(dir, process.env.HOME);
       if (args[0] === "vault")
-        return '{"vaults":[{"name":"Sample","share_id":"expected"}]}';
+        return '{"vaults":[{"name":"Sample","share_id":"expected","role":"viewer"}]}';
       if (args[0] === "item") return '{"items":[]}';
     },
     async (cmd, env) => {
@@ -141,6 +141,7 @@ test("wrong vault, extra grants, permission failures, cancellation and failed jo
     "id",
     "extra",
     "role",
+    "unknown",
     "login",
     "denied",
     "malformed",
@@ -159,7 +160,12 @@ test("wrong vault, extra grants, permission failures, cancellation and failed jo
           if (cmd === "login" && mode === "login") throw Error();
           if (cmd === "vault") {
             const row = {
-              role: mode === "role" ? "editor" : "viewer",
+              role:
+                mode === "unknown"
+                  ? undefined
+                  : mode === "role"
+                    ? "editor"
+                    : "viewer",
               name: mode === "name" ? "Other" : "Sample",
               share_id: mode === "id" ? "other" : "expected",
             };

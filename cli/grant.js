@@ -27,7 +27,7 @@ async function proton(args, env, signal) {
   return stdout;
 }
 
-function localJob(executable, env, signal) {
+function localJob(executable, env, signal, report) {
   signal.throwIfAborted();
   return new Promise((resolve, reject) => {
     const child = spawn(executable, [], {
@@ -35,6 +35,7 @@ function localJob(executable, env, signal) {
       stdio: "ignore",
       detached: true,
     });
+    if (child.pid) report?.({ group: child.pid });
     // End the local process group, including ordinary descendants, before cleanup.
     const kill = (signal) => {
       if (child.pid)
@@ -52,6 +53,7 @@ function localJob(executable, env, signal) {
     signal.addEventListener("abort", stop, { once: true });
     child.once("error", reject);
     child.once("close", (code) => {
+      report?.({ group: null });
       clearTimeout(timer);
       signal.removeEventListener("abort", stop);
       clearTimeout(grace);
@@ -62,8 +64,24 @@ function localJob(executable, env, signal) {
   });
 }
 
+async function createSession(cli) {
+  const dir = await mkdtemp(join(tmpdir(), "passie-job-"));
+  const env = {
+    PATH: "/usr/bin:/bin",
+    PASSIE_PASS_CLI: cli,
+    HOME: dir,
+    XDG_DATA_HOME: dir,
+    XDG_CONFIG_HOME: dir,
+    PROTON_PASS_SESSION_DIR: dir,
+    PROTON_PASS_KEY_PROVIDER: "env",
+    PROTON_PASS_ENCRYPTION_KEY: randomBytes(32).toString("hex"),
+    PROTON_PASS_AGENT_REASON: "Check the approved vault for one local job",
+  };
+  return env;
+}
+
 async function runGrant(
-  { token, share, vault, executable, cli, signal },
+  { token, share, vault, executable, cli, signal, session, report },
   invoke = proton,
   start = localJob,
 ) {
@@ -77,18 +95,8 @@ async function runGrant(
     !isAbsolute(executable)
   )
     throw Error();
-  const dir = await mkdtemp(join(tmpdir(), "passie-job-"));
-  const env = {
-    PATH: "/usr/bin:/bin",
-    PASSIE_PASS_CLI: cli,
-    HOME: dir,
-    XDG_DATA_HOME: dir,
-    XDG_CONFIG_HOME: dir,
-    PROTON_PASS_SESSION_DIR: dir,
-    PROTON_PASS_KEY_PROVIDER: "env",
-    PROTON_PASS_ENCRYPTION_KEY: randomBytes(32).toString("hex"),
-    PROTON_PASS_AGENT_REASON: "Check the approved vault for one local job",
-  };
+  const env = session ?? (await createSession(cli));
+  const dir = env.HOME;
   let attempted = false;
   try {
     signal.throwIfAborted();
@@ -108,8 +116,8 @@ async function runGrant(
       vaults.length !== 1 ||
       vaults[0].share_id !== share ||
       vaults[0].name !== vault ||
-      (vaults[0].role !== undefined &&
-        String(vaults[0].role).toLowerCase() !== "viewer")
+      typeof vaults[0].role !== "string" ||
+      vaults[0].role.toLowerCase() !== "viewer"
     )
       throw Error();
     const items = JSON.parse(
@@ -129,6 +137,7 @@ async function runGrant(
         PROTON_PASS_AGENT_REASON: "Run the approved local job",
       },
       signal,
+      report,
     );
   } finally {
     try {
@@ -202,25 +211,58 @@ async function main() {
   return ok ? 0 : 3;
 }
 
-function supervise(job) {
+async function supervise(job) {
+  const session = await createSession(job.cli);
   const signals = ["SIGINT", "SIGTERM", "SIGHUP", "SIGQUIT"];
-  return new Promise((resolve, reject) => {
-    const worker = fork(join(__dirname, "grant-worker.js"), [], {
-      silent: true,
-      env: {},
-      execArgv: [],
+  let group = null,
+    completed = false;
+  try {
+    return await new Promise((resolve, reject) => {
+      const worker = fork(join(__dirname, "grant-worker.js"), [], {
+        silent: true,
+        env: {},
+        execArgv: [],
+      });
+      const cancel = () => {
+        if (worker.connected) worker.disconnect();
+      };
+      for (const sig of signals) process.on(sig, cancel);
+      worker.on("message", (message) => {
+        if (message === "complete") completed = true;
+        if (
+          message?.group === null ||
+          (Number.isSafeInteger(message?.group) && message.group > 1)
+        )
+          group = message.group;
+      });
+      const release = () => {
+        for (const sig of signals) process.off(sig, cancel);
+      };
+      worker.once("error", (err) => {
+        release();
+        reject(err);
+      });
+      worker.once("exit", (code) => {
+        release();
+        resolve(completed && code === 0);
+      });
+      worker.send({ ...job, session });
     });
-    const cancel = () => {
-      if (worker.connected) worker.disconnect();
-    };
-    for (const sig of signals) process.on(sig, cancel);
-    worker.once("error", reject);
-    worker.once("exit", (code) => {
-      for (const sig of signals) process.off(sig, cancel);
-      resolve(code === 0);
-    });
-    worker.send(job);
-  });
+  } finally {
+    // A worker may die before its finally handler. Only use the parent's
+    // own directory and binary for recovery, never paths from IPC.
+    if (group)
+      try {
+        process.kill(-group, "SIGKILL");
+      } catch {}
+    if (!completed && require("node:fs").existsSync(session.HOME)) {
+      try {
+        await proton(["logout"], session);
+      } finally {
+        await rm(session.HOME, { force: true, recursive: true });
+      }
+    }
+  }
 }
 module.exports = { runGrant, receive, supervise };
 if (require.main === module)

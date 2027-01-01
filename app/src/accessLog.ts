@@ -12,6 +12,7 @@ export type Decision = {
 
 export type AccessRecord = Decision & {
   decidedAt: number;
+  transfer?: true;
   oneOffExpiresAt?: number;
   grantReportedAt?: number;
   revocationReportedAt?: number;
@@ -80,6 +81,7 @@ function checked(data: AccessRecord): AccessRecord {
     minutes,
     approved,
     decidedAt,
+    transfer,
     oneOffExpiresAt,
     grantReportedAt,
     revocationReportedAt,
@@ -87,6 +89,7 @@ function checked(data: AccessRecord): AccessRecord {
   const timestamp = (v: number) =>
     Number.isSafeInteger(v) && v > 0 && v < 8640000000000000 - 4320 * 60000;
   if (
+    (transfer !== undefined && transfer !== true) ||
     !timestamp(decidedAt) ||
     (oneOffExpiresAt !== undefined &&
       (!timestamp(oneOffExpiresAt) || oneOffExpiresAt <= decidedAt)) ||
@@ -95,9 +98,9 @@ function checked(data: AccessRecord): AccessRecord {
         !timestamp(grantReportedAt) ||
         grantReportedAt < decidedAt)) ||
     (revocationReportedAt !== undefined &&
-      (grantReportedAt === undefined ||
+      ((!grantReportedAt && !(transfer && approved)) ||
         !timestamp(revocationReportedAt) ||
-        revocationReportedAt < grantReportedAt))
+        revocationReportedAt < (grantReportedAt ?? decidedAt)))
   )
     throw Error("Invalid history dates");
   return {
@@ -108,6 +111,7 @@ function checked(data: AccessRecord): AccessRecord {
     minutes,
     approved,
     decidedAt,
+    ...(transfer ? { transfer } : {}),
     oneOffExpiresAt,
     grantReportedAt,
     revocationReportedAt,
@@ -149,7 +153,8 @@ async function availableSlot(account: string, id: string) {
       .find(
         ({ record: r }) =>
           (!r.oneOffExpiresAt || r.oneOffExpiresAt <= Date.now()) &&
-          (!r.grantReportedAt || r.revocationReportedAt),
+          (!(r.grantReportedAt || (r.transfer && r.approved)) ||
+            r.revocationReportedAt),
       )?.key;
   if (!key) throw new HistoryFull();
   return key;
@@ -165,6 +170,7 @@ export function appendDecision(
   account: string,
   request: Decision,
   oneOffExpiresAt?: number,
+  transfer = false,
 ): Promise<void> {
   return change(account, async () => {
     const fields = ["id", "agent", "vault", "purpose", "minutes", "approved"];
@@ -182,6 +188,7 @@ export function appendDecision(
       minutes,
       approved,
       decidedAt: Date.now(),
+      ...(transfer ? { transfer: true as const } : {}),
       oneOffExpiresAt,
     });
     const key = await availableSlot(account, id);
@@ -204,7 +211,8 @@ export function reportAccess(
       row.record.revocationReportedAt ||
       (action === "grant"
         ? !!row.record.grantReportedAt
-        : action !== "revoke" || !row.record.grantReportedAt)
+        : action !== "revoke" ||
+          (!row.record.grantReportedAt && !row.record.transfer))
     )
       throw Error("This decision cannot be updated");
     const field =
@@ -230,7 +238,7 @@ export function accessStatus(entry: AccessRecord, now = Date.now()) {
   if (!entry.approved) return "Declined";
   if (entry.revocationReportedAt) return "Reported revoked";
   const expiry = scheduledExpiry(entry);
-  if (entry.id.startsWith("grant-"))
+  if (entry.transfer)
     return expiry === undefined
       ? "Delivery unconfirmed"
       : now >= expiry
