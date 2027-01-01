@@ -495,9 +495,13 @@ function validAgentToken(token) {
 function sealGrant(link, account, code, token, randomBytes) {
   const request = inspectGrant(link, account);
   check(matchesGrantCode(request, code) && (token === null || validAgentToken(token)));
+  return boxReply(request, code, token ?? "", randomBytes);
+}
+
+function boxReply(request, code, payload, randomBytes) {
   const sender = nacl.box.keyPair.fromSecretKey(randomBytes(32));
   const nonce = randomBytes(nacl.box.nonceLength);
-  const plain = ascii(request.topic + "." + code + "." + (token ?? ""));
+  const plain = ascii(request.topic + "." + code + "." + payload);
   try {
     const receiver = decode(request.key, 32);
     check(nacl.scalarMult(sender.secretKey, receiver).some(byte => byte !== 0));
@@ -512,7 +516,14 @@ function sealGrant(link, account, code, token, randomBytes) {
 // The waiting process owns the only private key. Consume it after one result,
 // even on denial, and discard it on timeout. Still verify access with Proton.
 function openGrant(pending, account, response) {
-  const { topic, key } = inspectGrant(pending.link, account);
+  return consumeReply(pending, inspectGrant(pending.link, account), response, bytes => {
+    const token = String.fromCharCode(...bytes);
+    check(!token || validAgentToken(token));
+    return token || null;
+  });
+}
+
+function consumeReply(pending, { topic, key }, response, parse) {
   check(typeof response === "string" && response.length <= 3000);
   check(encode(nacl.box.keyPair.fromSecretKey(pending.secret).publicKey) === key);
   const fields = response.split(".");
@@ -524,19 +535,83 @@ function openGrant(pending, account, response) {
   );
   check(plain);
   try {
-    const text = String.fromCharCode(...plain);
-    check(text.startsWith(topic + "."));
-    const payload = text.slice(topic.length + 1);
-    const token = payload.slice(23);
-    check(payload.startsWith(pending.challenge + ".") && (!token || validAgentToken(token)));
+    const prefix = ascii(topic + "." + pending.challenge + ".");
+    check(plain.length >= prefix.length && nacl.verify(prefix, plain.subarray(0, prefix.length)));
+    const result = parse(plain.subarray(prefix.length));
     pending.secret.fill(0);
-    return token || null;
+    return result;
   } finally {
     plain.fill(0);
   }
 }
 
+// A discovery link requests a single metadata snapshot. No credential role,
+// executable, share ID, or token can be carried in this response format.
+const discoveryPrefix = "passie:discover/v1.";
+function validateDiscovery({ agent, purpose, mode, terms }) {
+  validateScope({ agent, purpose, vault: "Discovery", role: "viewer", durationMinutes: 60 });
+  check(["vaults", "labels", "usernames"].includes(mode));
+  check(Array.isArray(terms) && terms.length <= 5 && terms.every(t =>
+    typeof t === "string" && /^[a-zA-Z0-9][a-zA-Z0-9_. -]{0,31}$/.test(t) && t.trim() === t));
+}
+function createDiscovery(random, scope, account = "personal") {
+  validateDiscovery(scope);
+  check(Reflect.ownKeys(scope).length === 4);
+  const sender = generateIdentity(random);
+  const receiver = nacl.box.keyPair.fromSecretKey(random(32));
+  const challenge = encode(random(16));
+  const message = discoveryPrefix + [
+    profile(account), sender.publicKey, encode(receiver.publicKey),
+    grantId(challenge, sender.publicKey), now() + lifetime, scope.mode,
+    encodeLabel(scope.agent), encodeLabel(scope.purpose), encodeLabel(scope.terms.join("|")),
+  ].join(".");
+  return { link: signedLink(message, sender), secret: receiver.secretKey, challenge };
+}
+function inspectDiscovery(link, account) {
+  const [claimed, sender, key, id, until, mode, agent, purpose, query, signature] =
+    fields(link, discoveryPrefix, 10);
+  check(claimed === profile(account));
+  verifyLink(link, signature, sender);
+  decode(key, 32);
+  decode(id, 16);
+  const expiresAt = Number(until);
+  const time = now();
+  check(/^\d{10}$/.test(until) && expiresAt > time && expiresAt <= time + lifetime);
+  const scope = { mode, agent: decodeLabel(agent), purpose: decodeLabel(purpose),
+    terms: query ? decodeLabel(query).split("|") : [] };
+  validateDiscovery(scope);
+  return { ...scope, account, sender, key, id, expiresAt, topic: encode(nacl.hash(ascii(link)).slice(0, 32)) };
+}
+
+function rejectDiscovery(link, account, challenge, random) {
+  const request = inspectDiscovery(link, account);
+  check(matchesGrantCode(request, challenge));
+  return boxReply(request, challenge, "", random);
+}
+
+// CLI only. Never interpret a listing as evidence of identity or authorisation.
+function openDiscovery(pending, account, response) {
+  const request = inspectDiscovery(pending.link, account);
+  return consumeReply(pending, request, response, bytes => {
+    if (!bytes.length) return null;
+    check(bytes.length <= 2000);
+    const rows = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+    check(Array.isArray(rows) && rows.length > 0 && rows.length <= 25);
+    for (const row of rows) {
+      check(row && typeof row === "object" && !Array.isArray(row));
+      const allowed = ["vault"];
+      if (request.mode !== "vaults") allowed.push("label");
+      if (request.mode === "usernames" && Object.hasOwn(row,"username")) allowed.push("username");
+      check(Object.keys(row).length === allowed.length && allowed.every(k =>
+        Object.hasOwn(row,k) && typeof row[k] === "string" && row[k].trim().length &&
+        row[k].length <= 180 && !/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(row[k])));
+    }
+    return rows;
+  });
+}
+
 module.exports = {
+  createDiscovery, inspectDiscovery, rejectDiscovery, openDiscovery,
   createGrant, inspectGrant, matchesGrantCode, validAgentToken, sealGrant, openGrant,
   isProfileId,
   scope,

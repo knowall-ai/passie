@@ -144,3 +144,17 @@ export function matchesGrantCode(request: GrantRequest, challenge: string): bool
 export function validAgentToken(token: string): boolean;
 export function sealGrant(link: string, account: Account, code: string, token: string | null, random: RandomBytes): string;
 export function openGrant(pending: GrantPending, account: Account, response: string): string | null;
+
+export type DiscoveryScope = {
+  agent: string;
+  purpose: string;
+  mode: "vaults" | "labels" | "usernames";
+  terms: string[];
+};
+export type DiscoveryRequest = DiscoveryScope & Pick<GrantRequest, "account" | "id" | "topic" | "sender" | "key" | "expiresAt">;
+export type DiscoveryRow = { vault: string; label?: string; username?: string };
+export function createDiscovery(random: RandomBytes, scope: DiscoveryScope, account?: Account): GrantPending;
+export function inspectDiscovery(link: string, account: Account): DiscoveryRequest;
+export function matchesGrantCode(request: DiscoveryRequest, challenge: string): boolean;
+export function rejectDiscovery(link: string, account: Account, code: string, random: RandomBytes): string;
+export function openDiscovery(pending: GrantPending, account: Account, response: string): DiscoveryRow[] | null;

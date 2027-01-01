@@ -79,3 +79,7 @@ The optional standalone command `node watch-access.js` checks actual vault visib
 Use an isolated agent runtime with a pre-issued, short-lived [Proton agent token](https://developer.proton.me/pass-cli/reference/agent). Supply `PROTON_PASS_PERSONAL_ACCESS_TOKEN` through the runtime's secret manager and configure `PASSIE_EXPECTED_SHARE_ID` with the exact share ID expected in the agent's vault list. Verify that ID independently. An owner's own share ID may differ. If the agent's share ID is unknown, wait for confirmation in Proton. Never use an owner login, put tokens in chat or derive the target from the QR. Install the official `pass-cli` on a trusted PATH.
 
 The command logs in with that token in an isolated temporary session and checks the vault list every ten seconds for up to five minutes. It returns success only after the matching share allows listing items. Item metadata is discarded. The check does not prove that a particular secret is readable, that the role is Viewer only, or that the grant is still active later. The agent must still handle access denial at use time. The command logs out of its temporary session on completion. Revoke grants and expire the agent token independently in Proton.
+
+## Android lab discovery
+
+See [one-time discovery](../docs/discovery.md) for the three scopes, private-terminal requirement, JSON output and reply limits. Use synthetic fixtures only. This command does not log the workstation into Proton.

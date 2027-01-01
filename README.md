@@ -21,6 +21,7 @@
 > **Experimental.** Passie verifies consent. Token creation, verification and revocation remain separate steps in Proton Pass. Released builds may still show the older demo.
 
 The separate [Android issuer experiment](native/proton/README.md) tests phone-side token creation and revocation with simulated Proton responses. It is excluded from standard builds.
+The lab also supports [one-time discovery](docs/discovery.md) of selected vault names, item titles and login usernames without granting vault access.
 
 ## Experimental job access
 

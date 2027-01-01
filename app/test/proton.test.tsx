@@ -1,3 +1,16 @@
+import { DiscoveryPanel } from "../src/DiscoveryPanel";
+import {
+  createDiscovery,
+  inspectDiscovery,
+  openDiscovery,
+} from "@passie/protocol";
+import { authenticateAsync } from "expo-local-authentication";
+jest.mock("expo-local-authentication", () => ({
+  authenticateAsync: jest.fn(),
+}));
+jest.mock("expo-crypto", () => ({
+  getRandomValues: (a: Uint8Array) => require("node:crypto").randomFillSync(a),
+}));
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import { randomBytes } from "node:crypto";
 import {
@@ -13,6 +26,7 @@ import { issue, type Owner } from "../src/proton";
 import { sendEnvelope } from "../src/returnDecision";
 
 const mockNative = {
+  discover: jest.fn(),
   finish: jest.fn(),
   connect: jest.fn(),
   approve: jest.fn(),
@@ -224,3 +238,78 @@ test.each(["storage", "relay", "cleanup"])(
   },
   20000,
 );
+
+const discovery = () =>
+  createDiscovery(
+    randomBytes,
+    {
+      agent: "Helper",
+      mode: "usernames",
+      terms: ["Build", "Server"],
+      purpose: "Check login names",
+    },
+    account,
+  );
+test("metadata review shows the exact scope, filters and account before native selection", async () => {
+  const p = discovery();
+  const request = inspectDiscovery(p.link, account);
+  await render(
+    <DiscoveryPanel
+      link={p.link}
+      request={request}
+      owner={{ profile: account, email }}
+      setOwner={() => {}}
+      close={() => {}}
+    />,
+  );
+  expect(
+    screen.getByText("Vault names, item labels and login usernames"),
+  ).toBeTruthy();
+  expect(screen.getByText("Build or Server")).toBeTruthy();
+  expect(screen.queryByText("Choose vaults to search")).toBeNull();
+  await fireEvent.changeText(
+    await screen.findByLabelText("Terminal code"),
+    p.challenge,
+  );
+  expect(await screen.findByText(email)).toBeTruthy();
+  const body = ["A".repeat(43), "B".repeat(32), "C".repeat(145)].join(".");
+  mockNative.discover
+    .mockResolvedValueOnce(JSON.stringify({ ok: true, topic: "wrong", body }))
+    .mockResolvedValueOnce(
+      JSON.stringify({ ok: true, topic: request.topic, body }),
+    );
+  jest.mocked(sendEnvelope).mockResolvedValue(true);
+  await tap("Choose vaults to search");
+  expect(await screen.findByText(/Nothing sent/)).toBeTruthy();
+  expect(sendEnvelope).not.toHaveBeenCalled();
+  await tap("Choose vaults to search");
+  expect(await screen.findByText(/Encrypted selection sent/)).toBeTruthy();
+  expect(sendEnvelope).toHaveBeenCalledWith(request.topic, body);
+  expect(mockNative.approve).not.toHaveBeenCalled();
+  expect(mockNative.inventory).not.toHaveBeenCalled();
+  expect(screen.queryByText("Choose vaults to search")).toBeNull();
+}, 20000);
+test("declining discovery discloses no rows and needs no Proton sign-in", async () => {
+  const p = discovery();
+  await render(
+    <DiscoveryPanel
+      request={inspectDiscovery(p.link, account)}
+      link={p.link}
+      setOwner={() => {}}
+      close={() => {}}
+    />,
+  );
+  await fireEvent.changeText(
+    await screen.findByLabelText("Terminal code"),
+    p.challenge,
+  );
+  jest.mocked(authenticateAsync).mockResolvedValueOnce({ success: true });
+  jest.mocked(sendEnvelope).mockResolvedValue(true);
+  await tap("Reject");
+  expect(await screen.findByText(/Declined/)).toBeTruthy();
+  expect(
+    openDiscovery(p, account, jest.mocked(sendEnvelope).mock.calls[0]![1]),
+  ).toBeNull();
+  expect(mockNative.connect).not.toHaveBeenCalled();
+  expect(mockNative.discover).not.toHaveBeenCalled();
+}, 20000);

@@ -70,6 +70,9 @@ class ProtonModule : Module() {
           .put("uncertain", host.unresolved().isNotEmpty()).toString()
       }
     }
+    AsyncFunction("discover") { profile: String, link: String, code: String ->
+      perform { requireOwner(profile).discover(link, code) }
+    }
     AsyncFunction("approve") { profile: String, link: String, code: String ->
       perform { requireOwner(profile).approve(link, code) }
     }
