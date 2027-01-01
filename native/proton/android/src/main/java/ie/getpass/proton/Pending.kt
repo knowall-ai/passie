@@ -9,10 +9,14 @@ internal data class Pending(val topic: String, val handle: String, val expires: 
   fun reconcile(agents: List<AgentRef>, now: Long, revoke: (String) -> Boolean): Boolean {
     val matches = agents.filter {
       if (handle.isNotEmpty()) it.handle == handle
-      else it.label == "Passie-" + topic.take(20) && it.expires == expires
+      else it.label == "Passie-" + topic.take(20)
     }
     // Allow a minute for a timed-out create to become visible.
     if (matches.isEmpty()) return now >= expires - 3600 + 60
-    return matches.size == 1 && revoke(matches.single().handle)
+    val match = matches.singleOrNull() ?: return false
+    // The provider may assign a different expiry. A possible orphan must never
+    // be treated as absent or selected for deletion using a label alone.
+    if (handle.isEmpty() && match.expires != expires) return false
+    return revoke(match.handle)
   }
 }
