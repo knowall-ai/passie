@@ -11,6 +11,8 @@ Pass four non-sensitive lines on stdin for the agent, vault, minutes (60–4320)
 
 If no QR appears because the relay is unavailable, run `cancel` on the same profile and start again with `--once`. For an offline reply or failed remote delivery, run `node index.js vault-verify --profile <id>`. Supply the signed receipt on stdin. For a one-off receipt, the next line must be the fingerprint shown on the phone and independently confirmed. Never derive it from the receipt or accept both over the same untrusted channel. If no trusted channel is available, have the user verify in their local terminal. For paired replies the CLI checks the pinned key. Use `cancel` on expiry or abandonment. Treat exit code 2 as refusal and other nonzero exits as failure. Exit code 0 reports an approval response only. Never claim access or execute a protected operation based on any receipt. No token delivery or provider action occurs.
 
+If the runtime already has a dedicated short-lived Proton agent token and a verified agent share ID, use the separate `node watch-access.js` check from `cli/` to detect listing access. Follow the CLI README. Never use the owner's login or request secrets in chat. This check does not establish who responded, grant access, prove any other permission or authorise a job. Report consent and provider access separately.
+
 For a paired phone demo, use a trusted checkout of this repository with the CLI
 installed. Match the profile selected on the phone. From `cli/`, run
 `node index.js request --profile personal` or substitute the selected name.

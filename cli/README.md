@@ -1,6 +1,6 @@
 # Passie for the terminal
 
-Request a signed approval or refusal for Viewer access to one vault. Start with a QR or link, no pairing required. Offline and optional remote return are available. The CLI never signs into a provider or issues credentials.
+Request a signed approval or refusal for Viewer access to one vault. Start with a QR or link, no pairing required. Offline and optional remote return are available. The approval commands never sign into a provider or issue credentials.
 
 ## Set up
 
@@ -67,3 +67,11 @@ Use `node index.js forget` and forget the workstation in Passie to reset a pairi
 ## Development
 
 The app and CLI each install a copy of the shared package. Run `npm ci` in **both** directories after editing `packages/protocol`. The CLI test suite generates throwaway devices and temporary home directories. It exercises the process handoff, mock relay return, concurrent verification, malformed replies, expiry, cancellation and profile isolation.
+
+### Check an existing Proton agent's access
+
+The optional standalone command `node watch-access.js` checks actual vault visibility independently of any approval receipt. You can run it while waiting for the owner to grant access in Proton. It never reads decisions or follows links.
+
+Use an isolated agent runtime with a pre-issued, short-lived [Proton agent token](https://developer.proton.me/pass-cli/reference/agent). Supply `PROTON_PASS_PERSONAL_ACCESS_TOKEN` through the runtime's secret manager and configure `PASSIE_EXPECTED_SHARE_ID` with the exact share ID expected in the agent's vault list. Verify that ID independently. An owner's own share ID may differ. If the agent's share ID is unknown, wait for confirmation in Proton. Never use an owner login, put tokens in chat or derive the target from the QR. Install the official `pass-cli` on a trusted PATH.
+
+The command logs in with that token in an isolated temporary session and checks the vault list every ten seconds for up to five minutes. It returns success only after the matching share allows listing items. Item metadata is discarded. The check does not prove that a particular secret is readable, that the role is Viewer only, or that the grant is still active later. The agent must still handle access denial at use time. The command logs out of its temporary session on completion. Revoke grants and expire the agent token independently in Proton.
