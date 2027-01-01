@@ -230,6 +230,12 @@ export function accessStatus(entry: AccessRecord, now = Date.now()) {
   if (!entry.approved) return "Declined";
   if (entry.revocationReportedAt) return "Reported revoked";
   const expiry = scheduledExpiry(entry);
+  if (entry.id.startsWith("grant-"))
+    return expiry === undefined
+      ? "Delivery unconfirmed"
+      : now >= expiry
+        ? "Check expiry in Proton"
+        : "Sent · verify in Proton";
   if (expiry === undefined) return "Approved request";
   return now >= expiry ? "Scheduled expiry passed" : "Self-confirmed grant";
 }

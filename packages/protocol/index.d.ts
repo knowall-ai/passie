@@ -135,3 +135,12 @@ export function verifyReply(
   phonePublicKey: string,
   account?: Account,
 ): true;
+
+export type GrantRequest = VaultRequest & { sender: string; key: string; topic: string };
+export type GrantPending = { link: string; secret: Uint8Array; challenge: string };
+export function createGrant(random: RandomBytes, scope: VaultScope, account?: Account): GrantPending;
+export function inspectGrant(link: string, account: Account): GrantRequest;
+export function matchesGrantCode(request: GrantRequest, challenge: string): boolean;
+export function validAgentToken(token: string): boolean;
+export function sealGrant(link: string, account: Account, code: string, token: string | null, random: RandomBytes): string;
+export function openGrant(pending: GrantPending, account: Account, response: string): string | null;

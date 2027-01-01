@@ -24,7 +24,13 @@ async function* events(body) {
 async function waitForDecision(link, account, show) {
   const { remote, expiresAt } = inspectOnceRequest(link, account);
   if (!remote) throw Error();
-  const topic = returnTopic(link);
+  return waitForEnvelope(returnTopic(link), expiresAt, show, (message) => {
+    const receipt = openReturn(link, message);
+    return readRemoteDecision(link, receipt, account);
+  });
+}
+
+async function waitForEnvelope(topic, expiresAt, show, read) {
   if (!/^[a-zA-Z0-9_-]{1,64}$/.test(topic)) throw Error();
   const controller = new AbortController();
   const opening = setTimeout(() => controller.abort(), 12000);
@@ -54,9 +60,7 @@ async function waitForDecision(link, account, show) {
         typeof event.message === "string"
       ) {
         try {
-          const receipt = openReturn(link, event.message);
-          const decision = readRemoteDecision(link, receipt, account);
-          return decision;
+          return read(event.message);
         } catch {
           // Ignore invalid envelopes and receipts for other requests.
         }
@@ -70,4 +74,4 @@ async function waitForDecision(link, account, show) {
   }
 }
 
-module.exports = { waitForDecision };
+module.exports = { waitForDecision, waitForEnvelope };

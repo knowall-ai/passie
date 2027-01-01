@@ -20,6 +20,10 @@
 > [!WARNING]
 > **Experimental.** Passie verifies consent. Token creation, verification and revocation remain separate steps in Proton Pass. Released builds may still show the older demo.
 
+## Experimental job access
+
+The [phone grant flow](docs/phone-grants.md) has a separate link and CLI command. The user supplies a short-lived token issued in Proton on their phone. The waiting job checks access in a temporary session. The existing decision flow below remains consent only. Use synthetic test inputs pending release review.
+
 ## Review a vault request
 
 1. Select **Switch account** and check the local profile. In the [CLI](cli/README.md#request-a-vault-decision), run `node index.js vault-request`. A new profile needs no pairing. Use `--once` to make a one-off request even when a phone is already paired.
@@ -29,7 +33,7 @@
    - **Optional automatic return**. Start with `node index.js vault-request --remote` and leave it running. Passie returns an encrypted decision through ntfy.sh. Anyone who sees the link can read and answer this request. The responder's identity remains unverified. If the relay disconnects, use offline verification with the original receipt and phone fingerprint. If no QR appeared, run `node index.js cancel`, then retry with `--once`.
 4. Check **Access history** for decisions recorded on this phone. Signing a receipt gives the agent no access. Only create an agent token if you have a separate secure way to supply it. In [Proton Pass](https://pass.proton.me/), check the signed-in account, then go to **Settings → Access tokens**. Limit access to the requested vault, Viewer role and duration or less. To revoke, delete the matching token in Proton.
 
-Passie does not log in to Proton or deliver tokens. The app records up to 24 local decisions per profile. Grant and deletion reports are manual. Scheduled expiry uses the time of your report and the requested duration. Check actual permissions and expiry in [Proton](https://proton.me/support/pass-access-tokens). Never paste a token into chat. An optional **Previous connection** entry is for profiles paired with the earlier experimental bridge. Verify revocation in Proton before disconnecting it.
+The decision flow does not log in to Proton or deliver tokens. The app records up to 24 local decisions per profile. Grant and deletion reports are manual. Scheduled expiry uses the time of your report and the requested duration. Check actual permissions and expiry in [Proton](https://proton.me/support/pass-access-tokens). Never paste a token into chat. An optional **Previous connection** entry is for profiles paired with the earlier experimental bridge. Verify revocation in Proton before disconnecting it.
 
 ## Paired demo
 

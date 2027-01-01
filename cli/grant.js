@@ -1,0 +1,236 @@
+// The local operator selects the job and the expected Proton share. A link,
+// status, or relay message never supplies executable text or a share ID.
+const { randomBytes } = require("node:crypto");
+const { execFile, spawn, fork } = require("node:child_process");
+const { mkdtemp, rm } = require("node:fs/promises");
+const { tmpdir } = require("node:os");
+const { isAbsolute, join } = require("node:path");
+const { promisify } = require("node:util");
+const qr = require("qrcode");
+const {
+  createGrant,
+  inspectGrant,
+  openGrant,
+  validAgentToken,
+} = require("@passie/protocol");
+const { waitForEnvelope } = require("./remote");
+const exec = promisify(execFile);
+
+async function proton(args, env, signal) {
+  const { stdout } = await exec(env.PASSIE_PASS_CLI, args, {
+    env,
+    signal,
+    timeout: 15000,
+    maxBuffer: 1024 * 1024,
+    windowsHide: true,
+  });
+  return stdout;
+}
+
+function localJob(executable, env, signal) {
+  signal.throwIfAborted();
+  return new Promise((resolve, reject) => {
+    const child = spawn(executable, [], {
+      env,
+      stdio: "ignore",
+      detached: true,
+    });
+    // End the local process group, including ordinary descendants, before cleanup.
+    const kill = (signal) => {
+      if (child.pid)
+        try {
+          process.kill(-child.pid, signal);
+        } catch {}
+    };
+    let grace;
+    const stop = () => {
+      if (grace) return;
+      kill("SIGTERM");
+      grace = setTimeout(() => kill("SIGKILL"), 2000);
+    };
+    const timer = setTimeout(stop, 3600000);
+    signal.addEventListener("abort", stop, { once: true });
+    child.once("error", reject);
+    child.once("close", (code) => {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", stop);
+      clearTimeout(grace);
+      kill("SIGKILL");
+      if (code === 0 && !grace && !signal.aborted) resolve();
+      else reject(Error("Job failed"));
+    });
+  });
+}
+
+async function runGrant(
+  { token, share, vault, executable, cli, signal },
+  invoke = proton,
+  start = localJob,
+) {
+  if (
+    !validAgentToken(token) ||
+    !share ||
+    share.startsWith("-") ||
+    share.length > 512 ||
+    /\s/.test(share) ||
+    !isAbsolute(cli) ||
+    !isAbsolute(executable)
+  )
+    throw Error();
+  const dir = await mkdtemp(join(tmpdir(), "passie-job-"));
+  const env = {
+    PATH: "/usr/bin:/bin",
+    PASSIE_PASS_CLI: cli,
+    HOME: dir,
+    XDG_DATA_HOME: dir,
+    XDG_CONFIG_HOME: dir,
+    PROTON_PASS_SESSION_DIR: dir,
+    PROTON_PASS_KEY_PROVIDER: "env",
+    PROTON_PASS_ENCRYPTION_KEY: randomBytes(32).toString("hex"),
+    PROTON_PASS_AGENT_REASON: "Check the approved vault for one local job",
+  };
+  let attempted = false;
+  try {
+    signal.throwIfAborted();
+    attempted = true;
+    await invoke(
+      ["login"],
+      { ...env, PROTON_PASS_PERSONAL_ACCESS_TOKEN: token },
+      signal,
+    );
+
+    const listing = JSON.parse(
+      await invoke(["vault", "list", "--output", "json"], env, signal),
+    );
+    const vaults = Array.isArray(listing) ? listing : listing?.vaults;
+    if (
+      !Array.isArray(vaults) ||
+      vaults.length !== 1 ||
+      vaults[0].share_id !== share ||
+      vaults[0].name !== vault ||
+      (vaults[0].role !== undefined &&
+        String(vaults[0].role).toLowerCase() !== "viewer")
+    )
+      throw Error();
+    const items = JSON.parse(
+      await invoke(
+        ["item", "list", "--share-id", share, "--output", "json"],
+        env,
+        signal,
+      ),
+    );
+    if (!Array.isArray(items) && !Array.isArray(items?.items)) throw Error();
+    signal.throwIfAborted();
+    await start(
+      executable,
+      {
+        ...env,
+        PASSIE_EXPECTED_SHARE_ID: share,
+        PROTON_PASS_AGENT_REASON: "Run the approved local job",
+      },
+      signal,
+    );
+  } finally {
+    try {
+      if (attempted) await invoke(["logout"], env);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  }
+}
+
+async function receive(pending, account, show, wait = waitForEnvelope) {
+  try {
+    const r = inspectGrant(pending.link, account);
+    return await wait(
+      r.topic,
+      r.expiresAt,
+      () => show(pending.link, pending.challenge, r.expiresAt),
+      (message) => openGrant(pending, account, message),
+    );
+  } finally {
+    pending.secret.fill(0);
+  }
+}
+
+async function main() {
+  const [account, agent, vault, purpose, executable, ...extra] =
+    process.argv.slice(2);
+  const share = process.env.PASSIE_EXPECTED_SHARE_ID;
+  const cli = process.env.PASSIE_PASS_CLI;
+  if (
+    !cli ||
+    !isAbsolute(cli) ||
+    !process.stderr.isTTY ||
+    process.platform === "win32" ||
+    extra.length ||
+    !executable ||
+    !isAbsolute(executable) ||
+    !share
+  ) {
+    console.error(
+      "Set PASSIE_EXPECTED_SHARE_ID and an absolute PASSIE_PASS_CLI in a private terminal. Run node grant.js PROFILE AGENT VAULT PURPOSE /absolute/path/to/job on Linux or macOS.",
+    );
+    return 1;
+  }
+  const pending = createGrant(
+    randomBytes,
+    { agent, vault, purpose, durationMinutes: 60, role: "viewer" },
+    account,
+  );
+  const token = await receive(pending, account, async (link, code, expires) => {
+    console.log(await qr.toString(link, { type: "terminal", small: true }));
+    console.log(link);
+    console.error("Private phone code. Keep this out of chat:", code);
+    console.log(
+      "Waiting for",
+      vault,
+      "via ntfy.sh until",
+      new Date(expires * 1000).toISOString(),
+    );
+  });
+  if (token === null) {
+    console.log("Rejection received. Job skipped.");
+    return 2;
+  }
+  const ok = await supervise({ token, share, vault, executable, cli });
+  console.log(
+    ok
+      ? "Vault listing checked. Job completed and session closed. Delete the token in Proton."
+      : "Session, vault check, job or cleanup failed. Delete the token in Proton.",
+  );
+  return ok ? 0 : 3;
+}
+
+function supervise(job) {
+  const signals = ["SIGINT", "SIGTERM", "SIGHUP", "SIGQUIT"];
+  return new Promise((resolve, reject) => {
+    const worker = fork(join(__dirname, "grant-worker.js"), [], {
+      silent: true,
+      env: {},
+      execArgv: [],
+    });
+    const cancel = () => {
+      if (worker.connected) worker.disconnect();
+    };
+    for (const sig of signals) process.on(sig, cancel);
+    worker.once("error", reject);
+    worker.once("exit", (code) => {
+      for (const sig of signals) process.off(sig, cancel);
+      resolve(code === 0);
+    });
+    worker.send(job);
+  });
+}
+module.exports = { runGrant, receive, supervise };
+if (require.main === module)
+  main()
+    .then((code) => {
+      process.exitCode = code;
+    })
+    .catch(() => {
+      console.error(
+        "Grant or job incomplete. Check the profile, share and deadline. Delete any issued token in Proton.",
+      );
+      process.exitCode = 1;
+    });

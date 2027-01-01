@@ -53,6 +53,7 @@ function Details({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const expiry = scheduledExpiry(item);
+  const transfer = item.id.startsWith("grant-");
   const reported = item.grantReportedAt !== undefined;
 
   async function openProton() {
@@ -109,7 +110,7 @@ function Details({
       {item.approved && (
         <>
           <Row
-            title="Grant self-confirmed"
+            title={transfer ? "Relay accepted" : "Grant self-confirmed"}
             value={
               item.grantReportedAt ? date(item.grantReportedAt) : "Not reported"
             }
@@ -127,11 +128,13 @@ function Details({
           <Text style={s.small}>
             {item.revocationReportedAt
               ? "You reported deleting the token. Check Proton Pass to verify."
-              : reported
-                ? "The schedule uses your confirmation time and the requested duration. Passie cannot verify expiry or end access."
-                : "Approving a request does not grant access. Only record a grant after you have set up viewer access in Proton Pass."}
+              : transfer
+                ? "Check the agent in Proton and delete its token, even if delivery failed. Relay acceptance cannot confirm access or expiry."
+                : reported
+                  ? "The schedule uses your confirmation time and the requested duration. Passie cannot verify expiry or end access."
+                  : "Approving a request does not grant access. Only record a grant after you have set up viewer access in Proton Pass."}
           </Text>
-          {!reported && (
+          {!reported && !transfer && (
             <>
               <Text style={s.body}>
                 Check the signed-in Proton account. Under Settings → Access
@@ -146,7 +149,7 @@ function Details({
               />
             </>
           )}
-          {!item.revocationReportedAt && reported && (
+          {!item.revocationReportedAt && (reported || transfer) && (
             <>
               <Text style={s.bold}>Revoke in Proton Pass</Text>
               <Text style={s.body}>
@@ -162,6 +165,7 @@ function Details({
             </>
           )}
           {!item.revocationReportedAt &&
+            (!transfer || reported) &&
             (confirm ? (
               <View style={s.codeBlock}>
                 <Text style={s.bold}>

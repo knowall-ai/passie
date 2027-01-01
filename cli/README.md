@@ -2,6 +2,10 @@
 
 Request a signed approval or refusal for Viewer access to one vault. Start with a QR or link, no pairing required. Offline and optional remote return are available. The approval commands never sign into a provider or issue credentials.
 
+## Experimental job access
+
+The [phone grant flow](../docs/phone-grants.md) has a separate link and CLI command. The user supplies a short-lived token issued in Proton on their phone. The waiting job checks access in a temporary session. The existing decision flow below remains consent only. Use synthetic test inputs pending release review.
+
 ## Set up
 
 Use Node.js 22 or later. From the repository root run the following commands.
