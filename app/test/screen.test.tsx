@@ -2,7 +2,17 @@ import { ReadableStream } from "node:stream/web";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { Linking } from "react-native";
 import { randomBytes } from "node:crypto";
-import { pairingLink, generateIdentity, parsePairing } from "@passie/protocol";
+import {
+  pairingLink,
+  generateIdentity,
+  parsePairing,
+  createOnceRequest,
+  inspectOnceRequest,
+  readRemoteDecision,
+} from "@passie/protocol";
+import { returnDecision } from "../src/returnDecision";
+import { setStringAsync } from "expo-clipboard";
+jest.mock("../src/returnDecision", () => ({ returnDecision: jest.fn() }));
 import { authenticateAsync } from "expo-local-authentication";
 import { LivePanel } from "../src/LivePanel";
 import Passie from "../src/app";
@@ -37,6 +47,7 @@ jest.mock("expo-local-authentication", () => ({
 }));
 jest.mock("expo-clipboard", () => ({
   getStringAsync: async () => "passie:pair/invalid",
+  setStringAsync: jest.fn(async () => true),
 }));
 
 async function press(title: string) {
@@ -169,9 +180,7 @@ test("permission denial and malformed clipboard content produce safe guidance", 
   await press("Scan QR code");
   expect(await screen.findByText(/Enable camera access/)).toBeTruthy();
   await press("Paste Passie link");
-  expect(
-    await screen.findByText(/ask your agent for a connection link/),
-  ).toBeTruthy();
+  expect(await screen.findByText(/ask for a new one-off request/)).toBeTruthy();
   expect(authenticateAsync).not.toHaveBeenCalled();
 });
 
@@ -375,4 +384,115 @@ test("first status failure retains the pairing and recovers without another invi
     origin + "/v1/status",
     origin + "/v1/status",
   ]);
+});
+
+const oneOffScope = {
+  agent: "Build helper",
+  vault: "Sample",
+  purpose: "Check test data",
+  role: "viewer",
+  durationMinutes: 60,
+} as const;
+
+test.each(["approve", "decline"] as const)(
+  "remote one-off %s uses a signed decision only after explicit biometric confirmation",
+  async (decision) => {
+    const link = createOnceRequest(randomBytes, oneOffScope, "personal", true);
+    jest.mocked(Linking.getInitialURL).mockResolvedValue(link);
+    jest.mocked(authenticateAsync).mockResolvedValue({ success: true });
+    jest.mocked(returnDecision).mockResolvedValue(true);
+    await render(<Passie />);
+    expect(await screen.findByText("One-off request")).toBeTruthy();
+    expect(screen.getByText("Unverified agent")).toBeTruthy();
+    expect(screen.getByText("Build helper")).toBeTruthy();
+    expect(screen.getByText("Sample")).toBeTruthy();
+    expect(screen.getByText("Viewer · all items in this vault")).toBeTruthy();
+    expect(screen.getByText("60 minutes")).toBeTruthy();
+    expect(screen.getByText("Reply within")).toBeTruthy();
+    expect(screen.getByText(inspectOnceRequest(link).code)).toBeTruthy();
+    expect(screen.getByText(/Anyone with this link can reply/)).toBeTruthy();
+    expect(screen.getByText(/Automatic reply via ntfy.sh/)).toBeTruthy();
+    expect(authenticateAsync).not.toHaveBeenCalled();
+    expect(returnDecision).not.toHaveBeenCalled();
+    await press(decision === "approve" ? "Approve once" : "Reject");
+    expect(
+      await screen.findByText(/Encrypted decision sent to ntfy.sh/),
+    ).toBeTruthy();
+    expect(screen.getByText("One-time phone fingerprint")).toBeTruthy();
+    expect(returnDecision).toHaveBeenCalledTimes(1);
+    const [request, receipt] = jest.mocked(returnDecision).mock.calls[0]!;
+    expect(request).toBe(link);
+    expect(readRemoteDecision(request, receipt)).toBe(decision);
+    expect(setStringAsync).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+    await press("Done");
+    expect(await screen.findByText("One-off · Unverified agent")).toBeTruthy();
+  },
+);
+
+test("camera request without remote delivery needs no pair and never calls the transport", async () => {
+  mockGranted = true;
+  const link = createOnceRequest(randomBytes, oneOffScope);
+  jest.mocked(authenticateAsync).mockResolvedValue({ success: true });
+  await render(<Passie />);
+  await press("Scan QR code");
+  await fireEvent(await screen.findByTestId("camera"), "barcodeScanned", {
+    data: link,
+  });
+  expect(await screen.findByText("One-off request")).toBeTruthy();
+  expect(screen.queryByText(/ntfy.sh/)).toBeNull();
+  await press("Approve once");
+  expect(await screen.findByText("One-time phone fingerprint")).toBeTruthy();
+  await press("Copy signed receipt");
+  expect(setStringAsync).toHaveBeenCalledWith(
+    expect.stringMatching(/^passie:once-decision\//),
+  );
+  expect(returnDecision).not.toHaveBeenCalled();
+});
+
+test("a cancelled one-off request sends nothing and a failed delivery preserves the same signed reply", async () => {
+  const link = createOnceRequest(randomBytes, oneOffScope, "personal", true);
+  jest.mocked(Linking.getInitialURL).mockResolvedValue(link);
+  jest
+    .mocked(authenticateAsync)
+    .mockResolvedValueOnce({ success: false, error: "user_cancel" })
+    .mockResolvedValueOnce({ success: true });
+  jest.mocked(returnDecision).mockRejectedValueOnce(new Error("offline"));
+  await render(<Passie />);
+  await press("Reject");
+  expect(
+    await screen.findByText(/Biometric confirmation cancelled/),
+  ).toBeTruthy();
+  expect(returnDecision).not.toHaveBeenCalled();
+  await press("Reject");
+  expect(
+    await screen.findByText(/Automatic delivery was not confirmed/),
+  ).toBeTruthy();
+  expect(returnDecision).toHaveBeenCalledTimes(1);
+  await press("Copy signed receipt");
+  expect(setStringAsync).toHaveBeenCalledWith(
+    jest.mocked(returnDecision).mock.calls[0]![1],
+  );
+  expect(returnDecision).toHaveBeenCalledTimes(1);
+});
+
+test("a warm link cannot switch an active review or send a reply on close", async () => {
+  const first = createOnceRequest(randomBytes, oneOffScope, "personal", true);
+  const second = createOnceRequest(
+    randomBytes,
+    { ...oneOffScope, agent: "Different helper" },
+    "personal",
+    true,
+  );
+  const subscriber = jest.spyOn(Linking, "addEventListener");
+  await render(<Passie />);
+  const open = subscriber.mock.calls.find(([event]) => event === "url")![1];
+  await act(async () => open({ url: first }));
+  expect(await screen.findByText("Build helper")).toBeTruthy();
+  await act(async () => open({ url: second }));
+  expect(screen.queryByText("Different helper")).toBeNull();
+  await press("Close");
+  expect(await screen.findByText("Review access")).toBeTruthy();
+  expect(returnDecision).not.toHaveBeenCalled();
+  expect(authenticateAsync).not.toHaveBeenCalled();
 });

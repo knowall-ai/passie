@@ -1,6 +1,6 @@
 # Passie on iOS and Android
 
-Select **Scan QR code** or **Paste Passie link** to review a request. Only a signed decision leaves the app when you copy a receipt. No desktop bridge is needed for this flow.
+Select **Scan QR code** or **Paste Passie link** to review a request. You can also open a `passie:` link on the phone. One-off decisions work without pairing or a desktop bridge.
 
 ## Switch Passie accounts
 
@@ -14,10 +14,16 @@ To remove a profile, first revoke any live access, disconnect any previous bridg
 
 ## Review a vault request
 
-1. Select **Switch account** and check the local profile. Pair your agent once using the [CLI instructions](../cli/README.md#pair-once). Compare both device fingerprints through a trusted channel.
-2. Have the paired agent run `vault-request`. Scan its QR or open the `passie:vault/` link. Check the code, profile, agent, purpose, vault and duration. Viewer access covers **all items in the named vault**. Labels are supplied by the requester and are visible in the link.
-3. Approve or reject with biometrics. Return only the signed `passie:decision/` receipt to the original agent. It must verify the receipt within five minutes of making the request. Either decision can be consumed once.
-4. Check **Access history** for decisions recorded on this phone. Signing a receipt gives the agent no access. Only create an agent token if you have a separate secure way to supply it. In [Proton Pass](https://pass.proton.me/), check the signed-in account, then go to **Settings → Access tokens**. Limit access to the requested vault, Viewer role and duration or less. To revoke, delete the matching token in Proton.
+1. Choose the intended local profile in **Switch account**. Request a one-off decision with `vault-request --once` or a remote decision with `vault-request --remote`. The app accepts both while an existing agent stays paired.
+2. Scan the QR or open the signed link. Check the profile, request code, agent, purpose, vault and duration. Viewer access covers **all items in the named vault**. These labels come from the requester. A one-off agent is unverified. Compare the request code over an independently trusted channel.
+3. Choose **Approve once** or **Reject** and confirm with biometrics. Closing the review sends nothing. Verification must finish within five minutes of the request.
+4. Check **Access history** to see decisions recorded on this phone. A signed decision grants no access. Only create an agent token if you have a separate secure way to supply it. In [Proton Pass](https://pass.proton.me/), check the signed-in account and go to **Settings → Access tokens**. Limit access to the requested vault, Viewer role and duration or less. To revoke, delete the matching token in Proton.
+
+### Returning the decision
+
+- **Remote** (`passie:once/v2.`) sends an encrypted receipt through ntfy.sh after explicit approval or rejection. Anyone with the request link can read or answer the request. The relay can observe connection and traffic metadata. Relay acceptance does not guarantee receipt by the waiting agent. Confirm the result with your agent. If delivery fails, return the same signed receipt manually before the deadline.
+- **Offline** (`passie:once/v1.`) keeps delivery manual. Copy only the signed receipt back to your agent. Confirm the one-time phone fingerprint over a separate trusted channel. Each decision uses a fresh phone key which the app never saves.
+- **Paired** (`passie:vault/`) uses a previously trusted device. Return the signed receipt to the original agent. This path stays offline and requires the pinned signing key.
 
 Passie does not log in to Proton or deliver tokens. The app records up to 24 local decisions per profile. Grant and deletion reports are manual. Scheduled expiry uses the time of your report and the requested duration. Check actual permissions and expiry in [Proton](https://proton.me/support/pass-access-tokens). Never paste a token into chat. An optional **Previous connection** entry is for profiles paired with the earlier experimental bridge. Verify revocation in Proton before disconnecting it.
 
@@ -35,17 +41,18 @@ npm run android
 
 Use a native build with enrolled biometrics for the cross-device flow. iOS development requires macOS and Xcode. Android development requires the Android SDK. To check the JavaScript bundles without a device, run `npx expo export --platform all`.
 
-## Connect an agent
+## Optional agent pairing
 
 Start with [CLI pairing](../cli/README.md#pair-once). Select the same profile on both devices. Compare fingerprints directly on trusted displays. Use the in-app scanner, open the printed `passie:` link, or copy it and select **Paste Passie link**. Passie reads the clipboard only when you ask.
 
 Confirm matching codes and use biometrics. Paste the pairing response into the waiting terminal and enter the fingerprint displayed on your phone. For subsequent requests check the account, code, vault, item, permission and countdown. Return only the encrypted example reply to the original chat or verification prompt. Never send an actual secret. A decline sends nothing. Cancel the pending request in the CLI. The five-minute reply window never grants live access.
 
-If pairing is interrupted or you lose a pairing response, forget that profile on both devices and pair again. If the camera is unavailable, use paste. Pairing and signing require enrolled biometrics.
+If a pairing response is lost, you can still approve a new one-off request. To restart pairing, forget the old connection on both devices. If the camera is unavailable, use paste. Pairing and signing require enrolled biometrics.
 
 ## Trust boundaries
 
-- Expo SecureStore holds the selected profile, a separate signing identity and pinned workstation per profile, and a short list of approved request IDs and deadlines to reject duplicates. The app prunes expired entries on the next approval. It refuses more than 16 outstanding approvals per profile. Forgetting a workstation clears that profile’s pairing and approval cache. Use this control before uninstalling because iOS Keychain items can persist.
+- Device-only history retains one-off decision IDs through the reply deadline to prevent replay. Each profile holds up to 24 records. When all slots protect active requests or self-reported grants, wait for replies to expire or verify revocation in Proton before reporting it.
+- For paired requests, Expo SecureStore holds the selected profile, a separate signing identity and pinned workstation per profile, and a short list of approved request IDs and deadlines to reject duplicates. The app prunes expired entries on the next approval. It refuses more than 16 outstanding approvals per profile. Forgetting a workstation clears that profile’s pairing and approval cache. Use this control before uninstalling because iOS Keychain items can persist.
 - The biometric check gates the app’s action. The signing key enters app memory and has no hardware signing or device-integrity guarantee. A compromised phone or workstation can defeat these protections.
 - Pairing responses contain public information and a signature. Requests are signed and readable. The encrypted reply can still be copied, forwarded or retained by the clipboard or chat. The workstation enforces one-time consumption. Custom URL handlers offer no identity guarantee.
 - Signed decisions never reach the live bridge. The standalone browser example has its own independent format.

@@ -111,3 +111,21 @@ test("bounded history keeps outstanding self-reports during concurrent appends",
   expect(rows).toHaveLength(historyLimit);
   expect(rows.find((row) => row.id === request.id)?.grantReportedAt).toBeDefined();
 });
+
+test("a full history never evicts a one-off duplicate guard until its deadline", async () => {
+  const now = Date.now();
+  const deadline = now + 60000;
+  for (let n = 0; n < historyLimit; n++) {
+    await appendDecision(
+      "home",
+      { ...request, id: "once-" + n, approved: false },
+      deadline,
+    );
+  }
+  await expect(appendDecision("home", request)).rejects.toThrow();
+  jest.spyOn(Date, "now").mockReturnValue(deadline + 100);
+  await appendDecision("home", request);
+  expect((await readAccessLog("home")).some((r) => r.id === request.id)).toBe(
+    true,
+  );
+});

@@ -2,6 +2,8 @@ import { randomBytes } from "node:crypto";
 import { authenticateAsync } from "expo-local-authentication";
 import {
   createRequest,
+  createOnceRequest,
+  verifyOnceReceipt,
   createVaultRequest,
   verifyVaultReceipt,
   fingerprint,
@@ -259,4 +261,100 @@ test("failed history storage releases only the pending request for retry", async
   const retry = await review(link, account);
   expect((await confirm(retry, account, "decline"))?.kind).toBe("decision");
   await expect(review(link, account)).rejects.toThrow();
+});
+
+test.each(["approve", "decline"] as const)(
+  "one-off %s signs once on an unpaired profile and stores only decision metadata",
+  async (decision) => {
+    const link = createOnceRequest(randomBytes, scope);
+    const item = await review(link, "personal");
+    if (item.kind !== "once") throw Error();
+    expect(item.request.remote).toBe(false);
+    expect(auth).not.toHaveBeenCalled();
+    await expect(confirm(item, "personal")).rejects.toThrow();
+    expect(auth).not.toHaveBeenCalled();
+    const receipt = await confirm(item, "personal", decision);
+    if (receipt?.kind !== "decision" || !receipt.phoneCode) throw Error();
+    expect(auth).toHaveBeenCalledWith(
+      expect.objectContaining({
+        biometricsSecurityLevel: "strong",
+        disableDeviceFallback: true,
+      }),
+    );
+    expect(verifyOnceReceipt(link, receipt.text, receipt.phoneCode)).toBe(
+      decision,
+    );
+    expect((await openProfile()).desktopCode).toBeUndefined();
+    expect([...mockStore.keys()]).toEqual(["passie.history.v1.personal.0"]);
+    const row = JSON.parse(mockStore.get("passie.history.v1.personal.0")!);
+    expect(row).toEqual(
+      expect.objectContaining({
+        approved: decision === "approve",
+        oneOffExpiresAt: item.request.expiresAt * 1000,
+      }),
+    );
+    expect(JSON.stringify(row)).not.toMatch(/passie:|secretKey|publicKey/);
+    await expect(review(link, "personal")).rejects.toThrow();
+    await expect(confirm(item, "personal", decision)).rejects.toThrow();
+  },
+);
+
+test("one-off decisions preserve an existing agent and use independent phone identities", async () => {
+  const paired = await pair("personal");
+  const original = mockStore.get("passie.demo.personal");
+  const fingerprints = new Set();
+  for (const remote of [false, true]) {
+    const link = createOnceRequest(randomBytes, scope, "personal", remote);
+    const item = await review(link, "personal");
+    const receipt = await confirm(item, "personal", "approve");
+    if (receipt?.kind !== "decision" || !receipt.phoneCode) throw Error();
+    expect(receipt.phoneCode).not.toBe(fingerprint(paired.phone));
+    expect(verifyOnceReceipt(link, receipt.text, receipt.phoneCode)).toBe(
+      "approve",
+    );
+    fingerprints.add(receipt.phoneCode);
+  }
+  expect(fingerprints.size).toBe(2);
+  expect(mockStore.get("passie.demo.personal")).toBe(original);
+  expect((await review(paired.pending.link, "personal")).kind).toBe("request");
+});
+
+test("one-off cancellation, expired deadlines and changed requests or profiles never release a receipt", async () => {
+  const link = createOnceRequest(randomBytes, scope);
+  const item = await review(link, "personal");
+  if (item.kind !== "once") throw Error();
+  auth.mockResolvedValueOnce({ success: false, error: "user_cancel" });
+  expect(await confirm(item, "personal", "approve")).toBeNull();
+  await expect(
+    confirm(
+      { ...item, request: { ...item.request, remote: true } },
+      "personal",
+      "approve",
+    ),
+  ).rejects.toThrow();
+  await expect(review(link, "other")).rejects.toThrow();
+  auth.mockImplementationOnce(async () => {
+    await addProfile("other");
+    return { success: true };
+  });
+  await expect(confirm(item, "personal", "approve")).rejects.toThrow();
+  await openProfile("personal");
+  auth.mockImplementationOnce(async () => {
+    jest.spyOn(Date, "now").mockReturnValue(Date.now() + 301000);
+    return { success: true };
+  });
+  await expect(confirm(item, "personal", "approve")).rejects.toThrow();
+  expect(
+    [...mockStore.keys()].some((key) => key.startsWith("passie.history.")),
+  ).toBe(false);
+});
+
+test("a race between one-off decisions cannot sign both outcomes for release", async () => {
+  const item = await review(createOnceRequest(randomBytes, scope), "personal");
+  const results = await Promise.allSettled([
+    confirm(item, "personal", "approve"),
+    confirm(item, "personal", "decline"),
+  ]);
+  expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+  expect(results.filter((r) => r.status === "rejected")).toHaveLength(1);
 });

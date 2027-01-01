@@ -2,6 +2,9 @@ import { getRandomValues } from "expo-crypto";
 import { authenticateAsync } from "expo-local-authentication";
 import * as Store from "expo-secure-store";
 import {
+  decideOnceRequest,
+  inspectOnceRequest,
+  type OnceRequest,
   decideVaultRequest,
   inspectVaultRequest,
   type VaultDecision,
@@ -18,7 +21,7 @@ import {
   type Request,
 } from "@passie/protocol";
 
-import { appendDecision, checkHistorySpace } from "./accessLog";
+import { appendDecision, checkHistorySpace, readAccessLog } from "./accessLog";
 import { activate, profiles, storage, storageKey } from "./profiles";
 const deviceKey = (account: Account) => storageKey(account, "demo");
 const random = (length: number) => getRandomValues(new Uint8Array(length));
@@ -30,11 +33,18 @@ type Device = {
 };
 export type Profile = { account: Account; desktopCode?: string };
 export type Review =
+  | { kind: "once"; link: string; request: OnceRequest }
   | { kind: "vault"; link: string; request: VaultRequest }
   | { kind: "pair"; link: string; peer: Pairing }
   | { kind: "request"; link: string; request: Request };
 export type Receipt =
-  | { kind: "decision"; text: string; expiresAt: number; approved: boolean }
+  | {
+      kind: "decision";
+      text: string;
+      expiresAt: number;
+      approved: boolean;
+      phoneCode?: string;
+    }
   | { kind: "pair"; text: string; code: string }
   | { kind: "reply"; text: string; expiresAt: number };
 
@@ -75,6 +85,17 @@ function check(link: string, device: Device, account: Account) {
 export async function review(input: string, account: Account): Promise<Review> {
   const link = input.trim();
   if (link.length > 4096) throw Error("Invalid link");
+  if (link.startsWith("passie:once/")) {
+    const request = inspectOnceRequest(link, account);
+    if (
+      (await profiles()).active !== account ||
+      (await readAccessLog(account)).some(
+        (row) => row.id === "once-" + request.id,
+      )
+    )
+      throw Error("Request unavailable");
+    return { kind: "once", request, link };
+  }
   const device = await load(account);
   if (link.startsWith("passie:pair/") && !device) {
     const peer = parsePairing(link);
@@ -106,13 +127,20 @@ export async function confirm(
   account: Account,
   decision?: VaultDecision,
 ): Promise<Receipt | null> {
-  if (item.kind === "vault" && !decision) throw Error("Decision required");
-  if (item.kind === "vault") await checkHistorySpace(account, item.request.id);
+  const vaultDecision = item.kind === "vault" || item.kind === "once";
+  if (vaultDecision) {
+    if (decision !== "approve" && decision !== "decline")
+      throw Error("Decision required");
+    await checkHistorySpace(
+      account,
+      (item.kind === "once" ? "once-" : "") + item.request.id,
+    );
+  }
   const result = await authenticateAsync({
     promptMessage:
       item.kind === "pair"
         ? "Trust agent for " + account
-        : item.kind === "vault"
+        : vaultDecision
           ? (decision === "approve" ? "Approve " : "Decline ") +
             account +
             " vault request"
@@ -122,6 +150,40 @@ export async function confirm(
     biometricsSecurityLevel: "strong",
   });
   if (!result.success) return null;
+
+  // One-off consent uses a new phone key every time. Never load or replace a pairing.
+  if (item.kind === "once") {
+    const checked = await review(item.link, account);
+    if (
+      checked.kind !== "once" ||
+      JSON.stringify(checked.request) !== JSON.stringify(item.request)
+    )
+      throw Error("Request changed");
+    const { id, agent, vault, purpose, durationMinutes, expiresAt } =
+      checked.request;
+    const phone = generateIdentity(random);
+    const text = decideOnceRequest(item.link, phone, decision!, account);
+    const approved = decision === "approve";
+    await appendDecision(
+      account,
+      {
+        id: "once-" + id,
+        agent,
+        vault,
+        purpose,
+        minutes: durationMinutes,
+        approved,
+      },
+      expiresAt * 1000,
+    );
+    return {
+      kind: "decision",
+      text,
+      approved,
+      expiresAt,
+      phoneCode: fingerprint(phone.publicKey),
+    };
+  }
 
   // Recheck the signed payload, deadline and pinned key after the OS prompt.
   const device = await load(account);

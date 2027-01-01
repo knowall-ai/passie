@@ -93,6 +93,9 @@ function Details({
       <Text accessibilityRole="header" style={s.accountName}>
         {item.agent}
       </Text>
+      {item.oneOffExpiresAt && (
+        <Text style={s.small}>One-off · Unverified agent</Text>
+      )}
       <Status item={item} now={now} />
       <Text style={s.body}>{item.purpose}</Text>
       <Row title="Passie profile" value={id} />
@@ -309,6 +312,9 @@ function ProfileHistory({ id }: { id: string }) {
                 >
                   <View style={{ flex: 1, gap: 5 }}>
                     <Text style={s.bold}>{item.agent}</Text>
+                    {!!item.oneOffExpiresAt && (
+                      <Text style={s.small}>One-off · Unverified agent</Text>
+                    )}
                     <Text style={s.small}>
                       {item.vault} · Viewer · entire vault
                     </Text>

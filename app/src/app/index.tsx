@@ -27,6 +27,7 @@ import {
   type Review,
 } from "../approval";
 import { AccountButton, ProfilePanel } from "../ProfilePanel";
+import { returnDecision } from "../returnDecision";
 import { HistoryFull } from "../accessLog";
 import { AccessHistory } from "../AccessHistory";
 import { connectedOrigin } from "../bridge";
@@ -40,7 +41,7 @@ const build =
 type Screen =
   | { kind: "home" | "profiles" | "live" | "scan" | "forget" }
   | { kind: "review"; item: Review }
-  | { kind: "receipt"; receipt: Receipt };
+  | { kind: "receipt"; receipt: Receipt; delivered?: boolean };
 
 export default function Passie() {
   const [profile, setProfile] = useState<Profile>();
@@ -87,7 +88,7 @@ export default function Passie() {
     } catch (error) {
       setNotice(
         error instanceof HistoryFull
-          ? "History full. Review outstanding grants in Proton Pass and record any revocations before trying again."
+          ? "History full. Wait for pending replies to expire or record a revocation after checking Proton Pass."
           : reason,
       );
     } finally {
@@ -99,15 +100,16 @@ export default function Passie() {
   function inspect(input: string | Promise<string>, active = profile) {
     if (!active) return;
     void run(async () => {
+      const link = (await input).trim();
       try {
-        const item = await review(await input, active.account);
+        const item = await review(link, active.account);
         show({ kind: "review", item });
       } catch {
         show(
           { kind: "home" },
-          active.desktopCode
-            ? "Request unavailable. Check the profile, trusted agent and deadline. Ask for a fresh request if needed."
-            : "Check your profile and ask your agent for a connection link first.",
+          link.startsWith("passie:pair/") && active.desktopCode
+            ? "This profile is already paired. Ask for a one-off request to keep your existing pairing."
+            : "Request unavailable. Check the profile and deadline, or ask for a new one-off request.",
         );
       }
     });
@@ -115,6 +117,7 @@ export default function Passie() {
 
   function isApprovalLink(url: string) {
     return (
+      url.startsWith("passie:once/") ||
       url.startsWith("passie:vault/") ||
       url.startsWith("passie:pair/") ||
       url.startsWith("passie:request/")
@@ -193,8 +196,8 @@ export default function Passie() {
             }}
           />
           <Heading title="Review access">
-            Scan a QR code or paste a link from your agent. Manage tokens in
-            Proton Pass.
+            Scan a QR code or paste a link. One-off requests need no pairing.
+            Manage tokens in Proton Pass.
           </Heading>
           <Button
             title="Scan QR code"
@@ -287,24 +290,40 @@ export default function Passie() {
 
     if (screen.kind === "review") {
       const { item } = screen;
-      if (item.kind === "vault") {
+      if (item.kind === "vault" || item.kind === "once") {
+        const once = item.kind === "once";
+        const remote = once && item.request.remote;
         const r = item.request;
         const decide = (decision: "approve" | "decline") =>
           run(async () => {
             const receipt = await confirm(item, account, decision);
-            if (receipt) show({ kind: "receipt", receipt });
-            else
+            if (!receipt) {
               setNotice("Biometric confirmation cancelled. No decision sent.");
+              return;
+            }
+            // Only a signed remote request with explicit, biometric approval or
+            // rejection may send a receipt. A transport failure leaves a manual fallback.
+            const delivered =
+              remote && receipt.kind === "decision"
+                ? await returnDecision(item.link, receipt.text).catch(
+                    () => false,
+                  )
+                : undefined;
+            show({ kind: "receipt", receipt, delivered });
           }, "Check the account and deadline or ask for a fresh request.");
         return (
           <>
-            <Heading title="Review vault request">
-              Compare the code and scope with the request you expected. This
-              signs your decision only.
+            <Heading title={once ? "One-off request" : "Review vault request"}>
+              {once
+                ? "Compare the request code with the agent over a trusted channel. Reject unexpected requests."
+                : "Compare the code and scope with the request you expected. This signs your decision only."}
             </Heading>
             <View style={s.card}>
               <Row title="Passie profile" value={account} />
-              <Row title="Agent" value={r.agent} />
+              <Row
+                title={once ? "Unverified agent" : "Agent"}
+                value={r.agent}
+              />
               <Row title="Purpose" value={r.purpose} />
               <Row title="Vault" value={r.vault} />
               <Row
@@ -318,18 +337,28 @@ export default function Passie() {
               <Row title="Reply within" value={clock} />
               <Code title="Request code" value={r.code} />
             </View>
+            {remote && (
+              <View style={s.stack}>
+                <Text style={s.bold}>Automatic reply via ntfy.sh</Text>
+                <Text style={s.body}>
+                  Passie sends your encrypted approval or rejection to ntfy.sh.
+                  Anyone with this link can reply. No vault access is granted.
+                </Text>
+              </View>
+            )}
             <Text style={s.body}>
-              You must create any token separately in Proton Pass. Never send a
-              token in chat.
+              {remote
+                ? "Create any token separately in Proton Pass."
+                : "Passie signs your decision only. Create any token separately in Proton Pass."}
             </Text>
             <Button
-              title="Approve request"
+              title={once ? "Approve once" : "Approve request"}
               variant="primary"
               disabled={expired}
               onPress={() => decide("approve")}
             />
             <Button
-              title="Reject request"
+              title={once ? "Reject" : "Reject request"}
               disabled={expired}
               onPress={() => decide("decline")}
             />
@@ -404,8 +433,15 @@ export default function Passie() {
     }
 
     if (screen.kind === "receipt") {
-      const { receipt } = screen;
+      const { receipt, delivered } = screen;
       const pair = receipt.kind === "pair";
+      const phoneCode = receipt.kind === "decision" && receipt.phoneCode;
+      const instructions =
+        delivered === true
+          ? "Encrypted decision sent to ntfy.sh. Check with your agent to confirm receipt. No vault access was granted."
+          : delivered === false
+            ? "Automatic delivery was not confirmed. Copy the signed receipt to your agent before it expires. No vault access was granted."
+            : "Copy the signed receipt to your agent before it expires. It contains no token and grants no access.";
       return (
         <>
           <Heading
@@ -422,7 +458,9 @@ export default function Passie() {
             {pair
               ? "Return the connection response to your agent. Check the phone fingerprint below before confirming on the other device."
               : receipt.kind === "decision"
-                ? "Copy the signed receipt into the original chat before the deadline. It contains no token and grants no access. Open the request in Access history for the Proton Pass steps."
+                ? expired && !delivered
+                  ? "The reply deadline passed. Ask for a fresh request. No vault access was granted."
+                  : instructions
                 : "This example reply grants no access. Paste it into the original agent prompt before time runs out."}
           </Heading>
           <View style={s.card}>
@@ -430,12 +468,26 @@ export default function Passie() {
             {pair ? (
               <Code title="Phone fingerprint" value={receipt.code} />
             ) : (
-              <Row title="Reply within" value={clock} />
+              <Row
+                title={delivered ? "Receipt expires in" : "Reply within"}
+                value={clock}
+              />
+            )}
+            {phoneCode && (
+              <>
+                <Code title="One-time phone fingerprint" value={phoneCode} />
+                {!expired && delivered !== true && (
+                  <Text style={s.small}>
+                    Confirm this fingerprint with the agent over a separate
+                    trusted channel.
+                  </Text>
+                )}
+              </>
             )}
           </View>
           <View style={s.stack}>
             <Button
-              variant="primary"
+              variant={delivered ? "secondary" : "primary"}
               disabled={expired}
               title={
                 copied
@@ -460,7 +512,11 @@ export default function Passie() {
                 }, "Unable to copy. Check the deadline and clipboard permissions.")
               }
             />
-            <Button title="Done" variant="quiet" onPress={close} />
+            <Button
+              title="Done"
+              variant={delivered ? "primary" : "quiet"}
+              onPress={close}
+            />
           </View>
         </>
       );

@@ -12,6 +12,7 @@ export type Decision = {
 
 export type AccessRecord = Decision & {
   decidedAt: number;
+  oneOffExpiresAt?: number;
   grantReportedAt?: number;
   revocationReportedAt?: number;
 };
@@ -79,6 +80,7 @@ function checked(data: AccessRecord): AccessRecord {
     minutes,
     approved,
     decidedAt,
+    oneOffExpiresAt,
     grantReportedAt,
     revocationReportedAt,
   } = data;
@@ -86,6 +88,8 @@ function checked(data: AccessRecord): AccessRecord {
     Number.isSafeInteger(v) && v > 0 && v < 8640000000000000 - 4320 * 60000;
   if (
     !timestamp(decidedAt) ||
+    (oneOffExpiresAt !== undefined &&
+      (!timestamp(oneOffExpiresAt) || oneOffExpiresAt <= decidedAt)) ||
     (grantReportedAt !== undefined &&
       (!approved ||
         !timestamp(grantReportedAt) ||
@@ -104,6 +108,7 @@ function checked(data: AccessRecord): AccessRecord {
     minutes,
     approved,
     decidedAt,
+    oneOffExpiresAt,
     grantReportedAt,
     revocationReportedAt,
   };
@@ -140,8 +145,12 @@ async function availableSlot(account: string, id: string) {
     unused ??
     rows
       .reverse()
-      .find(({ record: r }) => !r.grantReportedAt || r.revocationReportedAt)
-      ?.key;
+      // Each one-off record doubles as a replay guard until its signed deadline.
+      .find(
+        ({ record: r }) =>
+          (!r.oneOffExpiresAt || r.oneOffExpiresAt <= Date.now()) &&
+          (!r.grantReportedAt || r.revocationReportedAt),
+      )?.key;
   if (!key) throw new HistoryFull();
   return key;
 }
@@ -155,6 +164,7 @@ export async function checkHistorySpace(account: string, id: string) {
 export function appendDecision(
   account: string,
   request: Decision,
+  oneOffExpiresAt?: number,
 ): Promise<void> {
   return change(account, async () => {
     const fields = ["id", "agent", "vault", "purpose", "minutes", "approved"];
@@ -172,6 +182,7 @@ export function appendDecision(
       minutes,
       approved,
       decidedAt: Date.now(),
+      oneOffExpiresAt,
     });
     const key = await availableSlot(account, id);
     await Store.setItemAsync(key, JSON.stringify(record), storage);
