@@ -143,13 +143,16 @@ async function pollItems(
         check();
         await display(show, stop);
         ids = new Set();
-        while (ids.size < expectedCount) {
+        // Require the same complete set twice. This cannot attest to
+        // the phone's final readback or guarantee against later revocation.
+        for (;;) {
           check();
           await wait(Math.min(5000, deadline * 1000 - now()), undefined, {
             signal: stop,
           });
           const current = await snapshot();
           for (const id of ids) if (!current.has(id)) throw Error();
+          if (ids.size === expectedCount) break;
           ids = current;
         }
       } finally {
@@ -163,7 +166,7 @@ async function pollItems(
     return [...ids];
   } catch {
     // Provider exceptions and parsing failures can contain private data.
-    throw Error("Could not confirm individual read-only item access.");
+    throw Error("Access uncertain. Shares may already be active.");
   }
 }
 

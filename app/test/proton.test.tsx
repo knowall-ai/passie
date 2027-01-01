@@ -23,7 +23,7 @@ import {
 import { useState } from "react";
 import { GrantPanel } from "../src/GrantPanel";
 import { ProtonPanel } from "../src/ProtonPanel";
-import { issue, type Owner } from "../src/proton";
+import { grantItems, issue, type Owner } from "../src/proton";
 import { sendEnvelope } from "../src/returnDecision";
 
 const mockNative = {
@@ -334,10 +334,20 @@ test("item requests reject expiry, account mismatch and wildcard search", () => 
   const link = itemLink();
   expect(() => inspectItems(link, "studio")).toThrow();
   expect(() =>
+    inspectItems(link.replace("Build~Server", "x"), account),
+  ).toThrow();
+  expect(() =>
     inspectItems(link.replace("Build~Server", "*"), account),
   ).toThrow();
   jest.advanceTimersByTime(241000);
   expect(() => inspectItems(link, account)).toThrow();
+});
+test("confirmed provider mutation survives a later profile change", async () => {
+  mockNative.items.mockImplementation(async () => {
+    mockActive = "other";
+    return success;
+  });
+  await expect(grantItems(account, itemLink())).resolves.toBeUndefined();
 });
 test.each(["reject", "changed", "cancel", "allow"])(
   "item selection stays native on %s",
@@ -367,7 +377,7 @@ test.each(["reject", "changed", "cancel", "allow"])(
     if (mode === "allow")
       expect(await screen.findByText(/Proton confirmed/)).toBeTruthy();
     else if (mode !== "reject")
-      expect(await screen.findByText(/No confirmed grant/)).toBeTruthy();
+      expect(await screen.findByText(/Access uncertain/)).toBeTruthy();
     expect(sendEnvelope).not.toHaveBeenCalled();
     expect(mockNative.approve).not.toHaveBeenCalled();
   },

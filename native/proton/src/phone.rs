@@ -116,6 +116,9 @@ impl PhoneOwner {
             Ok(json!({"ok":true,"agents":items}))
         }))
     }
+    // The Expo module serialises owner actions off the UI thread, including
+    // disconnect and teardown. Android callbacks signal a bounded wait and
+    // never re-enter this lock. Pin the owner across selection and mutation.
     pub fn items(&self, link: String) -> String {
         output(self.runtime.block_on(async {
             let session = self.session.lock();

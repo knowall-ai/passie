@@ -5,12 +5,13 @@ const { pollItems } = require("./poll-items");
 
 function requestItems({ profile, count, purpose, terms, token, expiresAt }) {
   const now = Math.floor(Date.now() / 1000);
-  const deadline = Math.min(now + 300, expiresAt);
+  const deadline = Math.min(now + 240, expiresAt);
   function encode(text, limit) {
     if (
       typeof text !== "string" ||
       !/^[A-Za-z0-9][A-Za-z0-9 -]*$/.test(text) ||
       text.trim() !== text ||
+      (limit === 32 && text.length < 3) ||
       text.length > limit
     )
       throw Error();
@@ -18,6 +19,7 @@ function requestItems({ profile, count, purpose, terms, token, expiresAt }) {
   }
   if (
     !validAgentToken(token) ||
+    typeof profile !== "string" ||
     !/^[a-z][a-z0-9-]{0,31}$/.test(profile) ||
     !Number.isInteger(count) ||
     count < 1 ||
@@ -104,7 +106,7 @@ async function main() {
 if (require.main === module)
   main().catch(() => {
     console.error(
-      "No confirmed access. Check the dedicated agent and expiry in Proton Pass.",
+      "Access uncertain. Shares may already be active. Check the agent and revoke unexpected access in Proton Pass.",
     );
     process.exitCode = 1;
   });

@@ -135,6 +135,6 @@ export async function discover(
 
 export async function grantItems(profile: string, link: string) {
   await active(profile);
+  // A successful mutation remains committed even if the local profile changes.
   await result(proton?.items(profile, link));
-  await active(profile);
 }

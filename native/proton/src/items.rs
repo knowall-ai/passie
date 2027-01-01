@@ -82,7 +82,7 @@ impl<'a> Job<'a> {
             .split('~')
             .map(|s| field(s, 32))
             .collect::<Result<Vec<_>>>()?;
-        ensure!(terms.len() <= 5);
+        ensure!(terms.len() <= 5 && terms.iter().all(|t| t.len() >= 3));
         let mut job = Self {
             body,
             tag: [0; 32],
@@ -131,8 +131,23 @@ async fn identify<C: PassClientContext>(
     owner: &PassClient<C>,
     job: &Job<'_>,
 ) -> Result<(PersonalAccessTokenId, String)> {
+    let (id, name) = authenticate(owner.list_personal_access_tokens().await?, job)?;
+    ensure!(
+        owner
+            .fetch_personal_access_token_access(&id)
+            .await?
+            .is_empty()
+    );
+    job.live()?;
+    Ok((id, name))
+}
+
+fn authenticate(
+    agents: Vec<crate::personal_access_token::PersonalAccessToken>,
+    job: &Job<'_>,
+) -> Result<(PersonalAccessTokenId, String)> {
     let mut matches = Vec::new();
-    for mut agent in owner.list_personal_access_tokens().await? {
+    for mut agent in agents {
         let key = Zeroizing::new(agent.pat_key.take().unwrap_or_default());
         if job.verify(&key) {
             ensure!(
@@ -146,15 +161,7 @@ async fn identify<C: PassClientContext>(
         }
     }
     ensure!(matches.len() == 1);
-    let (id, name) = matches.remove(0);
-    ensure!(
-        owner
-            .fetch_personal_access_token_access(&id)
-            .await?
-            .is_empty()
-    );
-    job.live()?;
-    Ok((id, name))
+    Ok(matches.remove(0))
 }
 
 #[derive(Clone, PartialEq)]
@@ -327,6 +334,8 @@ pub(super) async fn grant<C: PassClientContext>(
     }
     .await;
     if result.is_ok() || owner.delete_personal_access_token(&id).await.is_ok() {
+        // Android marks the attempt non-pending and retains the handle
+        // until expiry. The live inventory still lists a successful grant.
         host.removed(topic);
     }
     result
@@ -344,6 +353,26 @@ mod tests {
         let job = Job::parse(link, "studio", now()).unwrap();
         assert!(job.verify(&key) && job.matches("BUILD login") && !job.matches("Mail"));
         assert!(!job.verify(&[0; 32]));
+        assert!(Job::parse(&link.replace("Server", "xy"), "studio", now()).is_err());
+        let fixture = crate::personal_access_token::PersonalAccessToken {
+            pat_id: PersonalAccessTokenId::new("fixture".into()),
+            name: "Fixture".to_owned(),
+            pat_key: Some(key.clone()),
+            pass_agent: true,
+            expire_time: Some(job.expiry),
+        };
+        assert!(authenticate(vec![fixture.clone()], &job).is_ok());
+        assert!(authenticate(vec![fixture.clone(), fixture.clone()], &job).is_err());
+        for (agent, expiry) in [
+            (false, Some(job.expiry)),
+            (true, None),
+            (true, Some(job.expiry + 1)),
+        ] {
+            let mut invalid = fixture.clone();
+            invalid.pass_agent = agent;
+            invalid.expire_time = expiry;
+            assert!(authenticate(vec![invalid], &job).is_err());
+        }
         assert!(
             !Job::parse(&link.replace("Server", "Other"), "studio", now())
                 .unwrap()

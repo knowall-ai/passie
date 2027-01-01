@@ -12,11 +12,9 @@ const item = {
 };
 const second = { ...item, id: "share-two" };
 const info = { id: "N/A", personal_access_token_name: "[Agent] example" };
-const failure = new Error(
-  "Could not confirm individual read-only item access.",
-);
+const failure = new Error("Access uncertain. Shares may already be active.");
 
-function fixture(snapshots = [[], [item]]) {
+function fixture(snapshots = [[], [item], [item]]) {
   const controller = new AbortController();
   const calls = [];
   const options = {
@@ -66,12 +64,22 @@ function fixture(snapshots = [[], [item]]) {
 }
 
 test("empty baseline before display, partial then exact grants, IDs only", async () => {
-  const f = fixture([[], [], [item], [second, item]]);
+  const f = fixture([[], [], [item], [second, item], [item, second]]);
   f.options.expectedCount = 2;
   assert.deepEqual(await f.run(), [second.id, item.id]);
   assert.deepEqual(
     f.calls.map((c) => c.action),
-    ["login", "info", "share", "show", "share", "share", "share", "logout"],
+    [
+      "login",
+      "info",
+      "share",
+      "show",
+      "share",
+      "share",
+      "share",
+      "share",
+      "logout",
+    ],
   );
   f.cleaned();
   for (const { cli, args, env, action } of f.calls) {
@@ -96,6 +104,14 @@ test("empty baseline before display, partial then exact grants, IDs only", async
       env.PROTON_PASS_PERSONAL_ACCESS_TOKEN,
       action === "login" ? f.options.token : undefined,
     );
+  }
+});
+
+test("never report a grant that vanished on the confirmation poll", async () => {
+  for (const followup of [[], [second], [item, second]]) {
+    const f = fixture([[], [item], followup]);
+    await assert.rejects(f.run(), failure);
+    f.cleaned();
   }
 });
 
@@ -196,7 +212,7 @@ test("wider, extra, malformed and changing grants fail closed", async () => {
 test("aborts and expiry, including late logout, never yield a grant", async () => {
   for (const stage of ["display", "wait", "timeout", "share", "logout"]) {
     const f = fixture();
-    f.options.deadline = 1006;
+    f.options.deadline = stage === "logout" ? 1011 : 1006;
     if (stage === "display")
       f.options.show = () => {
         f.controller.abort();

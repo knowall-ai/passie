@@ -47,7 +47,7 @@ export function inspectItems(link: string, profile: string) {
     return t.replaceAll("_", " ");
   }
   const terms = query.split("~").map((t) => decode(t, 32));
-  if (terms.length > 5) throw Error();
+  if (terms.length > 5 || terms.some((t) => t.length < 3)) throw Error();
   return {
     account,
     nonce,
@@ -150,7 +150,7 @@ export function ItemPanel({
                   setNotice(
                     "Proton confirmed access to the selected logins. Revoke the agent when the job ends.",
                   );
-                }, "No confirmed grant. The search may have been cancelled or found too few logins. Check the agent and revoke any unexpected access in Proton Pass.")
+                }, "Access uncertain. The search may have been cancelled, but grants could already be live. Check the agent and revoke unexpected access in Proton Pass.")
               }
             />
           ) : (
