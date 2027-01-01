@@ -2,7 +2,7 @@
 use super::{issuer::now, phone::PhonePlatform, wire::Discovery};
 use crate::{
     PassClient, PassClientContext,
-    domain::{ItemContent, ItemState},
+    domain::{ItemContent, ItemState, ShareId},
 };
 use anyhow::{Result, ensure};
 use std::{collections::HashSet, ops::ControlFlow};
@@ -19,8 +19,10 @@ struct Row {
     username: Option<String>,
 }
 fn displayable(value: &str) -> bool {
-    !value.trim().is_empty() && value.len()<=180 && value.chars().all(|c| !c.is_control() &&
-      !matches!(c,'\u{2028}'..='\u{202e}'|'\u{200b}'..='\u{200f}'|'\u{2060}'..='\u{206f}'|'\u{feff}'))
+    static UNSAFE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        regex::Regex::new(r"[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]").expect("constant Unicode classes")
+    });
+    !value.trim().is_empty() && value.len() <= 180 && !UNSAFE.is_match(value)
 }
 impl Row {
     fn display(&self) -> String {
@@ -96,46 +98,31 @@ pub(super) async fn select<C: PassClientContext>(
 ) -> Result<String> {
     ensure!(owner.is_user_account());
     owner.clear_cache().await;
-    let mut vaults = owner.list_vaults().await?;
-    vaults.retain(|v| {
-        displayable(&v.content.name) && (req.mode != "vaults" || req.matches(&v.content.name))
-    });
-    vaults.sort_by(|a, b| a.content.name.cmp(&b.content.name));
-    ensure!(!vaults.is_empty() && vaults.len() <= 500 && now() < req.channel.deadline);
-    ensure!(
-        !vaults
-            .windows(2)
-            .any(|v| v[0].content.name == v[1].content.name)
-    );
-    let options = vaults.iter().map(|v| v.content.name.clone()).collect();
-    let title = if req.mode == "vaults" {
-        "Select vault names to share"
-    } else {
-        "Select vaults to search on this phone"
-    };
-    let picked = host.pick(title.into(), options);
+    let vaults = owner
+        .list_vaults()
+        .await?
+        .into_iter()
+        .map(|v| (v.content.name, v.share_id))
+        .collect();
+    let selected = pick_vaults(req, vaults, host)?;
+    let mut rows = Vec::new();
     if req.mode == "vaults" {
-        let rows: Vec<_> = vaults
-            .into_iter()
-            .map(|v| Row {
-                vault: v.content.name,
+        for (vault, _) in selected {
+            rows.push(Row {
+                vault,
                 label: None,
                 username: None,
-            })
-            .collect();
-        return req.reply(&rows, picked, email, host);
+            });
+        }
+        return req.reply(&rows, (0..rows.len() as u32).collect(), email, host);
     }
-    let mut rows = Vec::new();
-    for vault in choose(&vaults, picked)? {
+    for (vault, id) in selected {
         ensure!(now() < req.channel.deadline);
         let overflow = owner
-            .list_items_until(&vault.share_id, |item| {
-                if matches!(item.state, ItemState::Active) && item.share_id == vault.share_id {
-                    if let Some(row) = req.item(
-                        &vault.content.name,
-                        &item.content.title,
-                        &item.content.content,
-                    ) {
+            .list_items_until(&id, |item| {
+                if eligible(&id, &item.share_id, &item.state) {
+                    if let Some(row) = req.item(&vault, &item.content.title, &item.content.content)
+                    {
                         rows.push(row);
                         if rows.len() > 500 {
                             return ControlFlow::Break(());
@@ -147,12 +134,44 @@ pub(super) async fn select<C: PassClientContext>(
             .await?;
         ensure!(overflow.is_none());
     }
+    pick_rows(req, &rows, email, host)
+}
+
+fn eligible(vault: &ShareId, item_vault: &ShareId, state: &ItemState) -> bool {
+    matches!(state, ItemState::Active) && item_vault == vault
+}
+fn pick_vaults(
+    req: &Discovery,
+    mut vaults: Vec<(String, ShareId)>,
+    host: &dyn PhonePlatform,
+) -> Result<Vec<(String, ShareId)>> {
+    vaults.retain(|(name, _)| displayable(name) && (req.mode != "vaults" || req.matches(name)));
+    vaults.sort_by(|a, b| a.0.cmp(&b.0));
+    ensure!(!vaults.is_empty() && vaults.len() <= 500 && now() < req.channel.deadline);
+    ensure!(!vaults.windows(2).any(|v| v[0].0 == v[1].0));
+    let options = vaults.iter().map(|v| v.0.clone()).collect();
+    let title = if req.mode == "vaults" {
+        "Select vault names to share"
+    } else {
+        "Select vaults to search on this phone"
+    };
+    Ok(choose(&vaults, host.pick(title.into(), options))?
+        .into_iter()
+        .cloned()
+        .collect())
+}
+fn pick_rows(
+    req: &Discovery,
+    rows: &[Row],
+    email: &str,
+    host: &dyn PhonePlatform,
+) -> Result<String> {
     ensure!(!rows.is_empty() && now() < req.channel.deadline);
     let picked = host.pick(
         "Select exactly what to share".into(),
         rows.iter().map(Row::display).collect(),
     );
-    req.reply(&rows, picked, email, host)
+    req.reply(rows, picked, email, host)
 }
 
 #[cfg(test)]
@@ -173,8 +192,19 @@ mod tests {
         fn open_login(&self, _: String) -> bool {
             panic!()
         }
-        fn pick(&self, _: String, _: Vec<String>) -> Vec<u32> {
-            panic!()
+        fn pick(&self, title: String, options: Vec<String>) -> Vec<u32> {
+            if title == "Select vault names to share" {
+                assert_eq!(options, ["Studio"]);
+                return vec![0];
+            }
+            if title == "Select vaults to search on this phone" {
+                assert_eq!(options, ["Other", "Studio"]);
+                return vec![1];
+            }
+            assert_eq!(options.len(), 3);
+            assert!(options[1].contains("Server café"));
+            assert!(!options.iter().any(|v| v.contains("excluded")));
+            vec![0, 1]
         }
         fn consume(&self, _: String, _: i64) -> bool {
             !self.consumed.swap(true, Ordering::SeqCst)
@@ -191,6 +221,20 @@ mod tests {
         fn removed(&self, _: String) {
             panic!()
         }
+    }
+
+    #[test]
+    fn filter_matches_cli() {
+        for v in [
+            "test\u{ad}",
+            "test\u{61c}",
+            "test\u{e0061}",
+            "test\n",
+            "test\u{2028}",
+        ] {
+            assert!(!displayable(v));
+        }
+        assert!(displayable("café"));
     }
 
     #[test]
@@ -226,7 +270,7 @@ mod tests {
             } else {
                 vec![
                     req.item("Studio", "Build", &login).unwrap(),
-                    req.item("Studio", "Server", &login).unwrap(),
+                    req.item("Studio", "Server café", &login).unwrap(),
                     req.item("Studio", "Server private", &login).unwrap(),
                 ]
             };
@@ -245,7 +289,26 @@ mod tests {
             assert!(req.reply(&rows, vec![], email, &host).is_err());
             assert!(req.reply(&rows, vec![0, 0], email, &host).is_err());
             assert!(req.reply(&rows, vec![999], email, &host).is_err());
-            let reply = req.reply(&rows, selected.clone(), email, &host).unwrap();
+            let id = ShareId::new("chosen".into());
+            let other = ShareId::new("other".into());
+            assert!(eligible(&id, &id, &ItemState::Active));
+            assert!(!eligible(&id, &other, &ItemState::Active));
+            assert!(!eligible(&id, &id, &ItemState::Trashed));
+            let vaults = vec![
+                ("Studio".to_string(), id.clone()),
+                ("Other".to_string(), other),
+            ];
+            let picked = pick_vaults(&req, vaults, &host).unwrap();
+            assert_eq!(picked, vec![("Studio".to_string(), id.clone())]);
+            let many = (0..501)
+                .map(|i| (format!("Studio {i}"), id.clone()))
+                .collect();
+            assert!(pick_vaults(&req, many, &host).is_err());
+            let reply = if mode == "vaults" {
+                req.reply(&rows, selected.clone(), email, &host).unwrap()
+            } else {
+                pick_rows(&req, &rows, email, &host).unwrap()
+            };
             fs::write(dir.join(format!("{mode}.response")), reply).unwrap();
             assert!(req.reply(&rows, selected, email, &host).is_err());
         }

@@ -54,7 +54,7 @@ try {
     const expected =
       mode === "vaults"
         ? [{ vault: "Studio" }]
-        : ["Build", "Server"].map((label) => ({
+        : ["Build", "Server café"].map((label) => ({
             vault: "Studio",
             label,
             ...(mode === "usernames" ? { username: "fixture-user" } : {}),

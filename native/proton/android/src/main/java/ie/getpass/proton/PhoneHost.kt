@@ -99,10 +99,9 @@ internal class PhoneHost(private val current: () -> Activity?) : PhonePlatform {
   }.getOrDefault(emptyList())
 
   // A metadata response has no token to recover. Keep only a short replay marker.
-  override fun consume(topic: String, expiry: Long) = edit { records ->
+  override fun consume(topic: String, expiry: Long) = edit("passie-discovery-v1") { records ->
     if (account == null || records.has(topic) || expiry <= System.currentTimeMillis()/1000) return@edit false
-    records.put(topic, JSONObject().put("owner", account).put("expires", expiry)
-      .put("handle", "").put("pending", false))
+    records.put(topic, JSONObject().put("expires", expiry))
     true
   }
 
@@ -148,10 +147,10 @@ internal class PhoneHost(private val current: () -> Activity?) : PhonePlatform {
   // Scope recovery to the authenticated provider account, even after a profile switch.
   var account: String? = null
   // Uncertain attempts survive a crash and block another grant until reconciled.
-  private fun edit(change: (JSONObject) -> Boolean): Boolean = runCatching {
+  private fun edit(name: String = "passie-grants-v1", change: (JSONObject) -> Boolean): Boolean = runCatching {
     val dir = current()?.noBackupFilesDir ?: return false
-    val file = AtomicFile(File(dir, "passie-grants-v1"))
-    val records = if (file.baseFile.exists() || File(dir, "passie-grants-v1.bak").exists())
+    val file = AtomicFile(File(dir, name))
+    val records = if (file.baseFile.exists() || File(dir, "$name.bak").exists())
       JSONObject(String(file.readFully(), Charsets.UTF_8)) else JSONObject()
     val now = System.currentTimeMillis() / 1000
     for (key in records.keys().asSequence().toList()) {

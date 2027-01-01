@@ -39,7 +39,7 @@ A rejection returns status 2 with no listing. Failure or timeout returns status 
 
 ## Privacy
 
-The phone holds a privileged owner session. Proton's library decrypts items locally for an item search. Only the allowlisted fields reach the chooser. Passwords, separate email fields, notes, URLs, one-time codes, keys, custom fields and provider identifiers have no output fields. Native approval stores a short-lived replay marker. No discovery listing is added to Passie history. The transport can observe network identifiers, topic, timing and size. Successful posting cannot guarantee delivery. The independent terminal code binds the session, without establishing the identity of a particular phone.
+The phone holds a privileged owner session. Proton's library decrypts items locally for an item search. Only the allowlisted fields reach the chooser. Passwords, separate email fields, notes, URLs, one-time codes, keys, custom fields and provider identifiers have no output fields. Native approval stores the request digest and expiry in a separate replay journal. Expired entries are pruned on the next discovery write. No discovery listing is added to Passie history. The transport can observe network identifiers, topic, timing and size. Successful posting cannot guarantee delivery. The independent terminal code binds the session, without establishing the identity of a particular phone.
 
 Any later credential access needs a separate approval. The existing experimental Viewer flow grants access to **every item** in one vault and requires an independently verified share ID. A discovery response neither supplies that ID nor authorises such a grant.
 
