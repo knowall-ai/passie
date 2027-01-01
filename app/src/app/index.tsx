@@ -41,7 +41,11 @@ const build =
 type Screen =
   | { kind: "home" | "profiles" | "live" | "scan" | "forget" }
   | { kind: "review"; item: Review }
-  | { kind: "receipt"; receipt: Receipt; delivered?: boolean };
+  | {
+      kind: "receipt";
+      receipt: Receipt;
+      delivery?: "sending" | "sent" | "failed";
+    };
 
 export default function Passie() {
   const [profile, setProfile] = useState<Profile>();
@@ -301,15 +305,23 @@ export default function Passie() {
               setNotice("Biometric confirmation cancelled. No decision sent.");
               return;
             }
-            // Only a signed remote request with explicit, biometric approval or
-            // rejection may send a receipt. A transport failure leaves a manual fallback.
-            const delivered =
-              remote && receipt.kind === "decision"
-                ? await returnDecision(item.link, receipt.text).catch(
-                    () => false,
-                  )
-                : undefined;
-            show({ kind: "receipt", receipt, delivered });
+            if (!remote || receipt.kind !== "decision") {
+              show({ kind: "receipt", receipt });
+              return;
+            }
+
+            // Release the interaction lock so the manual fallback is available
+            // immediately. A late relay response belongs only to this receipt.
+            show({ kind: "receipt", receipt, delivery: "sending" });
+            void returnDecision(item.link, receipt.text)
+              .catch(() => false)
+              .then((sent) =>
+                setScreen((current) =>
+                  current.kind === "receipt" && current.receipt === receipt
+                    ? { ...current, delivery: sent ? "sent" : "failed" }
+                    : current,
+                ),
+              );
           }, "Check the account and deadline or ask for a fresh request.");
         return (
           <>
@@ -433,15 +445,19 @@ export default function Passie() {
     }
 
     if (screen.kind === "receipt") {
-      const { receipt, delivered } = screen;
+      const { receipt, delivery } = screen;
+      const delivered = delivery === "sent";
       const pair = receipt.kind === "pair";
       const phoneCode = receipt.kind === "decision" && receipt.phoneCode;
-      const instructions =
-        delivered === true
-          ? "Encrypted decision sent to ntfy.sh. Check with your agent to confirm receipt. No vault access was granted."
-          : delivered === false
-            ? "Automatic delivery was not confirmed. Copy the signed receipt to your agent before it expires. No vault access was granted."
-            : "Copy the signed receipt to your agent before it expires. It contains no token and grants no access.";
+      const instructions = {
+        sending:
+          "Sending encrypted decision. You can copy the signed receipt now. No vault access was granted.",
+        sent: "Encrypted decision sent to ntfy.sh. Check with your agent to confirm receipt. No vault access was granted.",
+        failed:
+          "Automatic delivery was not confirmed. Copy the signed receipt to your agent before it expires. No vault access was granted.",
+        manual:
+          "Copy the signed receipt to your agent before it expires. It contains no token and grants no access.",
+      }[delivery ?? "manual"];
       return (
         <>
           <Heading
@@ -476,7 +492,7 @@ export default function Passie() {
             {phoneCode && (
               <>
                 <Code title="One-time phone fingerprint" value={phoneCode} />
-                {!expired && delivered !== true && (
+                {!expired && !delivered && (
                   <Text style={s.small}>
                     Confirm this fingerprint with the agent over a separate
                     trusted channel.

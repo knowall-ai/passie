@@ -21,7 +21,7 @@ To remove a profile, first revoke any live access, disconnect any previous bridg
 
 ### Returning the decision
 
-- **Remote** (`passie:once/v2.`) sends an encrypted receipt through ntfy.sh after explicit approval or rejection. Anyone with the request link can read or answer the request. The relay can observe connection and traffic metadata. Relay acceptance does not guarantee receipt by the waiting agent. Confirm the result with your agent. If delivery fails, return the same signed receipt manually before the deadline.
+- **Remote** (`passie:once/v2.`) sends an encrypted receipt through ntfy.sh after explicit approval or rejection. Anyone with the request link can read or answer the request. The relay can observe connection and traffic metadata. Relay acceptance does not guarantee receipt by the waiting agent. Confirm the result with your agent. You can copy the signed receipt immediately, even while delivery is pending. For a manual return, verify the one-time phone fingerprint over a separate trusted channel before the deadline.
 - **Offline** (`passie:once/v1.`) keeps delivery manual. Copy only the signed receipt back to your agent. Confirm the one-time phone fingerprint over a separate trusted channel. Each decision uses a fresh phone key which the app never saves.
 - **Paired** (`passie:vault/`) uses a previously trusted device. Return the signed receipt to the original agent. This path stays offline and requires the pinned signing key.
 

@@ -430,6 +430,69 @@ test.each(["approve", "decline"] as const)(
   },
 );
 
+function stallDelivery() {
+  let finish!: (sent: boolean) => void;
+  const pending = new Promise<boolean>((resolve) => {
+    finish = resolve;
+  });
+  jest.mocked(returnDecision).mockReturnValueOnce(pending);
+  return async (sent: boolean) => {
+    await act(async () => {
+      finish(sent);
+      await pending;
+    });
+  };
+}
+
+test("a slow relay leaves the receipt and fingerprint available until the deadline", async () => {
+  jest.useFakeTimers();
+  try {
+    const link = createOnceRequest(randomBytes, oneOffScope, "personal", true);
+    const { expiresAt } = inspectOnceRequest(link);
+    jest.setSystemTime((expiresAt - 5) * 1000);
+    jest.mocked(Linking.getInitialURL).mockResolvedValue(link);
+    jest.mocked(authenticateAsync).mockResolvedValue({ success: true });
+    const finish = stallDelivery();
+    await render(<Passie />);
+    await press("Approve once");
+    expect(screen.getByText(/Sending encrypted decision/)).toBeTruthy();
+    expect(screen.getByText("One-time phone fingerprint")).toBeTruthy();
+    await press("Copy signed receipt");
+    expect(setStringAsync).toHaveBeenCalledWith(
+      jest.mocked(returnDecision).mock.calls[0]![1],
+    );
+    await act(async () => jest.advanceTimersByTimeAsync(5000));
+    expect(screen.getByText("Expired")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Copied" })).toBeDisabled();
+    await finish(false);
+    expect(screen.getByText(/The reply deadline passed/)).toBeTruthy();
+    expect(returnDecision).toHaveBeenCalledTimes(1);
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+test("a late relay acknowledgment cannot update a different receipt", async () => {
+  const first = createOnceRequest(randomBytes, oneOffScope, "personal", true);
+  const second = createOnceRequest(randomBytes, oneOffScope);
+  jest.mocked(Linking.getInitialURL).mockResolvedValue(first);
+  jest.mocked(authenticateAsync).mockResolvedValue({ success: true });
+  const subscriber = jest.spyOn(Linking, "addEventListener");
+  const finish = stallDelivery();
+  await render(<Passie />);
+  await press("Reject");
+  expect(screen.getByText(/Sending encrypted decision/)).toBeTruthy();
+  await press("Done");
+  const open = subscriber.mock.calls.find(([event]) => event === "url")![1];
+  await act(async () => open({ url: second }));
+  await press("Approve once");
+  await finish(true);
+  expect(screen.getByText("Request approved")).toBeTruthy();
+  expect(screen.getByText(/It contains no token/)).toBeTruthy();
+  expect(screen.queryByText(/sent to ntfy/)).toBeNull();
+  expect(returnDecision).toHaveBeenCalledTimes(1);
+});
+
 test("camera request without remote delivery needs no pair and never calls the transport", async () => {
   mockGranted = true;
   const link = createOnceRequest(randomBytes, oneOffScope);
