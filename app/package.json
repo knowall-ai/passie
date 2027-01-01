@@ -1,6 +1,6 @@
 {
   "name": "passie-mobile",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "license": "MIT",
   "main": "expo-router/entry",
@@ -14,6 +14,7 @@
   },
   "dependencies": {
     "@passie/protocol": "file:../packages/protocol",
+    "base64-js": "1.5.1",
     "expo": "~58.1.5",
     "expo-camera": "~58.0.14",
     "expo-clipboard": "~58.0.4",

@@ -10,6 +10,24 @@ If a real credential has been exposed, revoke it at its issuer immediately. End 
 
 This is a pre-release research prototype. Reports against the latest main branch are welcome. There are no supported production releases. Do not use Passie to transport real passwords, signing keys, recovery material or access tokens.
 
+## Phone consent
+
+A paired decision verifies the pinned phone key. One-off decisions use fresh signing keys and never create or change a pairing. A self-signature cannot identify its sender. Compare the request code over an independent trusted channel. For manual one-off returns, enter the phone fingerprint directly from the phone or over an independently authenticated channel. Comparing a fingerprint supplied alongside an untrusted receipt proves nothing.
+
+Automatic remote return is opt-in via `vault-request --remote`. The signed `passie:once/v2.` request fixes this transport choice. The waiting CLI subscribes to an opaque topic on ntfy.sh and the phone sends an encrypted signed decision. Separate topic and encryption keys derive from the signed request link. Anyone who sees that link can read the response or submit a decision first. Protect QR images, terminal output, links, local pending files, backups and chat history accordingly. The relay can observe addresses, topic, message size and traffic timing. Delivery can fail. Verify the original receipt and independent phone fingerprint manually before expiry, or cancel the outstanding request. No other request type enables remote return.
+
+The CLI checks the requested profile, exact signed scope and five-minute deadline, then consumes a result under a profile lock. An automatic response carries **no verified phone identity**. Never use a decision or process exit code to issue credentials, trigger the bridge or perform a privileged operation.
+
+The request contains readable labels chosen by the agent. A label does not prove which Proton account or vault the requester controls. Passie does not issue, receive or revoke tokens in this flow. Its device-only history contains request metadata and manual reports. Verify all permissions, expiry and deletion in Proton. Keep personal information out of links and never send credentials through chat.
+
+## Previous experimental Proton Pass bridge
+
+Treat the issuer computer as a vault administrator. Isolate it from the agent and public infrastructure. It needs an authenticated Proton Pass CLI session and private HTTPS. The mobile app cannot create tokens or log into Proton. It can ask the bridge to grant or revoke viewer access to all items in one configured vault for one existing agent.
+
+The pairing QR is a sensitive, single-use invitation. The first device to redeem it within 60 seconds obtains the bridge credential. Compare the endpoint on both devices and never share an image of the QR. The phone stores the credential in SecureStore. Possession of a copied credential bypasses the local biometric UI. Restarting the bridge invalidates the connection. Check the grant in Proton and revoke it separately. Disconnecting the phone alone leaves any grant intact.
+
+The timer and local journal support recovery. They cannot guarantee a cutoff when Proton, networking or the issuer is unavailable. A bridge status response describes local observations only. Delete the dedicated agent in Proton on suspected compromise, review the audit trail and rotate any exposed secrets. See the [setup and recovery guide](bridge/README.md). Hardware and real-provider end-to-end testing remain outstanding.
+
 ## Standalone browser demo
 
 The demo creates two ephemeral signing identities and a fresh response key for each request. It uses the JOSE library for signed requests and signed, encrypted replies. The receiver checks the audience, request ID, scope and deadline, accepts at most one reply and drops its reference to the request key on completion or cancellation. The short display code is a visual comparison aid. It cannot grant access.
@@ -30,4 +48,4 @@ The [paired demo](cli/README.md) uses a separate format. Each profile pins one w
 
 The mobile client keeps profile pairings in Expo SecureStore and checks biometrics for pairing and approval. This is an app-level check. The CLI stores disposable signing keys and pending state unencrypted under the current OS user. A compromised host, malicious update or restored backup can undermine these protections. Keep the demo separate from real provider credentials.
 
-Personal and KnowAll are simulated accounts. A signed request binds the selected profile to both devices. The CLI checks an encrypted response against that pending request and consumes it once. The phone’s practice mode never generates a response for the CLI. Forget a lost device on each side separately. No service handles remote revocation.
+The paired demo uses local named profiles. A signed request binds the selected profile to both devices. The CLI checks an encrypted response against that pending request and consumes it once. Forget a lost device on each side separately. The demo has no remote revocation service.

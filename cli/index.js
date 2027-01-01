@@ -7,17 +7,29 @@ const { createInterface } = require("node:readline");
 const qr = require("qrcode");
 const protocol = require("@passie/protocol");
 
-const [command, flag, profile] = process.argv.slice(2);
+const [command, ...options] = process.argv.slice(2);
+const remote = command === "vault-request" && options.includes("--remote");
+if (remote) options.splice(options.indexOf("--remote"), 1);
+const explicitOnce = command === "vault-request" && options.includes("--once");
+if (explicitOnce) options.splice(options.indexOf("--once"), 1);
+const once = remote || explicitOnce;
+const [flag, profile] = options;
 const account = profile ?? "personal";
 const directory = join(homedir(), ".passie-demo");
-const file = join(directory, account + ".json");
+function stateFile() {
+  if (!protocol.isProfileId(account)) throw new UsageError(usage);
+  // Retain the v1 paths and keep new names clear of Windows reserved filenames.
+  const legacy = account === "personal" || account === "knowall";
+  return join(directory, (legacy ? account : "profile-" + account) + ".json");
+}
 const usage =
-  "node index.js pair|request|verify|cancel|forget [--account personal|knowall]";
+  "node index.js pair|request|verify|vault-request|vault-verify|cancel|forget [--profile name] [--once or --remote for vault-request] (1–32 lowercase letters, digits or hyphens, starting with a letter)";
 class UsageError extends Error {}
 
 // Only hold the profile lock for synchronous file access and verification.
 // In particular never wait for an interactive response while holding it.
 function transaction(update) {
+  const file = stateFile();
   fs.mkdirSync(directory, { mode: 0o700, recursive: true });
   const dir = fs.lstatSync(directory);
   if (
@@ -94,6 +106,8 @@ async function readLines(run) {
 }
 
 function unpaired(state) {
+  if (state?.pending)
+    throw new UsageError("Verify or cancel the current request first.");
   if (state)
     throw new UsageError(
       "Profile already paired. Use forget on both devices to start again.",
@@ -128,12 +142,12 @@ async function pair() {
       unpaired(state);
       return { desktop, phone };
     });
-    console.log("Phone paired for this demo profile.");
+    console.log("Phone paired for this profile.");
   });
 }
 
 function requirePaired(state) {
-  if (!state) throw new UsageError("Run pair first.");
+  if (!state?.desktop || !state.phone) throw new UsageError("Run pair first.");
   return state;
 }
 
@@ -153,7 +167,7 @@ async function request() {
   transaction((state) => {
     const { desktop, phone } = requirePaired(state);
     if (state.pending)
-      throw new UsageError("Run verify or cancel before requesting again.");
+      throw new UsageError("Verify or cancel the current request first.");
     pending = protocol.createRequest(desktop, phone, randomBytes, account);
     details = inspect({ ...state, pending });
     return { desktop, phone, pending };
@@ -180,17 +194,163 @@ async function verify() {
   });
 }
 
+async function vaultRequest() {
+  console.log("Request details are readable. Use non-sensitive labels only.");
+  await readLines(async (read) => {
+    const agent = await read("Agent name");
+    const vault = await read("Vault name");
+    const minutes = await read("Viewer duration in minutes (60–4320)");
+    if (
+      !/^[1-9]\d{1,3}$/.test(minutes) ||
+      Number(minutes) < 60 ||
+      Number(minutes) > 4320
+    )
+      throw new UsageError("Choose a whole number of minutes from 60 to 4320.");
+    const purpose = await read("Purpose");
+    const scope = {
+      agent,
+      vault,
+      purpose,
+      durationMinutes: Number(minutes),
+      role: "viewer",
+    };
+    let link, details;
+    transaction((state) => {
+      if (state?.pending)
+        throw new UsageError("Verify or cancel the current request first.");
+      if (once || !state) {
+        link = protocol.createOnceRequest(randomBytes, scope, account, remote);
+        details = protocol.inspectOnceRequest(link, account);
+        // A one-off profile stores only the public challenge until consumption.
+        // An explicit --once must never replace a pre-existing pairing.
+        return { ...state, pending: { link, mode: "once" } };
+      }
+      const { desktop, phone } = requirePaired(state);
+      link = protocol.createVaultRequest(
+        desktop,
+        phone,
+        randomBytes,
+        scope,
+        account,
+      );
+      details = protocol.inspectVaultRequest(
+        link,
+        desktop.publicKey,
+        phone,
+        account,
+      );
+      return { desktop, phone, pending: { link } };
+    });
+    let displayed = false;
+    async function show() {
+      if (details.desktop)
+        console.log(
+          "One-off request. Agent and phone identities are unverified. Compare the code independently.",
+        );
+      await display(link, details.code);
+      displayed = true;
+      console.log("Viewer only ·", agent, "·", vault, "·", minutes, "minutes");
+      console.log("Purpose:", purpose);
+      console.log(
+        "Reply before",
+        new Date(details.expiresAt * 1000).toISOString(),
+      );
+    }
+    if (!remote) {
+      await show();
+      console.log(
+        "Use vault-verify or cancel. Consent alone grants no access.",
+      );
+      return;
+    }
+    console.log(
+      "Waiting via ntfy.sh. Anyone with the link can answer. No access will be granted.",
+    );
+    let decision;
+    try {
+      const { waitForDecision } = require("./remote");
+      decision = await waitForDecision(link, account, show);
+    } catch {
+      throw new UsageError(
+        displayed
+          ? "Remote return unavailable or expired. No consent confirmed. Use vault-verify with the phone fingerprint before expiry or cancel the request."
+          : "Remote return unavailable. Run cancel, then retry vault-request --once for an offline decision.",
+      );
+    }
+    transaction((state) => {
+      if (state?.pending?.mode !== "once" || state.pending.link !== link)
+        throw new UsageError("Request cancelled or already consumed.");
+      protocol.inspectOnceRequest(link, account);
+      return clearPending(state);
+    });
+    console.log(
+      "Remote response:",
+      decision,
+      "· Unverified phone identity. No access granted.",
+    );
+    if (decision === "decline") process.exitCode = 2;
+  });
+}
+
+function clearPending(state) {
+  if (state?.pending?.mode === "once" && !state.desktop && !state.phone)
+    return null;
+  const { desktop, phone } = requirePaired(state);
+  return { desktop, phone };
+}
+
+async function vaultVerify() {
+  await readLines(async (read) => {
+    const receipt = await read("Paste the signed decision receipt.");
+    // Ask before taking the profile lock. The pending state determines which
+    // verification rules apply, even if a different kind of receipt is pasted.
+    const fingerprint = receipt.startsWith("passie:once-decision/v1.")
+      ? await read(
+          "Enter the one-off fingerprint from the phone screen, independently of the receipt.",
+        )
+      : undefined;
+    let decision;
+    transaction((state) => {
+      if (!state?.pending) throw new UsageError("No pending request.");
+      const { link, mode } = state.pending;
+      if (mode === "once") {
+        decision = protocol.verifyOnceReceipt(
+          link,
+          receipt,
+          fingerprint,
+          account,
+        );
+        protocol.inspectOnceRequest(link, account);
+      } else {
+        const { desktop, phone } = requirePaired(state);
+        decision = protocol.verifyVaultReceipt(
+          link,
+          receipt,
+          desktop.publicKey,
+          phone,
+          account,
+        );
+        protocol.inspectVaultRequest(link, desktop.publicKey, phone, account);
+      }
+      return clearPending(state);
+    });
+    if (decision === "decline") {
+      console.log("Verified decline. No access granted.");
+      process.exitCode = 2;
+    } else {
+      console.log("Verified consent only. No access granted.");
+    }
+  });
+}
+
 async function main() {
   if (
-    ![3, 5].includes(process.argv.length) ||
-    (flag !== undefined && flag !== "--account") ||
-    !["personal", "knowall"].includes(account)
+    ![0, 2].includes(options.length) ||
+    (flag !== undefined && !["--account", "--profile"].includes(flag)) ||
+    !protocol.isProfileId(account)
   )
     throw new UsageError(usage);
-  console.log(
-    "Passie · Offline demo ·",
-    account === "knowall" ? "KnowAll" : "Personal",
-  );
+  console.log(remote ? "Passie · Remote ·" : "Passie · Offline ·", account);
   switch (command) {
     case "pair":
       return pair();
@@ -198,11 +358,12 @@ async function main() {
       return request();
     case "verify":
       return verify();
+    case "vault-request":
+      return vaultRequest();
+    case "vault-verify":
+      return vaultVerify();
     case "cancel":
-      transaction((state) => {
-        const { desktop, phone } = requirePaired(state);
-        return { desktop, phone };
-      });
+      transaction(clearPending);
       console.log("No pending request remains.");
       break;
     case "forget":

@@ -1,11 +1,12 @@
 # Working on Passie
 
-Passie demonstrates phone approval for an agent request. Read README.md, SECURITY.md and CONTRIBUTE.md before editing. The phone app, CLI and standalone browser demo use synthetic data only. There is no live credential issuer.
+Passie demonstrates phone approval for an agent request. Read README.md, SECURITY.md and CONTRIBUTE.md before editing. Treat signed vault decisions as consent only. Keep provider actions separate. Do not introduce a Proton owner session on the workstation. Keep the browser demo synthetic.
 
 ## Code map
 
+- `bridge/` controls access through a separately trusted Proton Pass CLI session. Read its README and run its tests with mock data only. Do not use a real vault or agent for development.
 - `app/` contains the React Native client. Keep approval explicit and profile selection visible.
-- `cli/` owns the workstation demo. Treat input as data. Never pass replies as command arguments.
+- `cli/` verifies signed decisions and runs the workstation demo. Treat input as data. Never pass replies as command arguments.
 - `packages/protocol/` is shared by those two clients. Reinstall both local copies with `npm ci` after changes.
 - `docs/` holds guides and images. `skills/` holds installable skills.
 - `website/` contains the public site. Run `npm run build:website` and preview `dist/` on localhost. Keep demo assets local and downloads tied to a published release.

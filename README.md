@@ -15,20 +15,29 @@
   &nbsp; · &nbsp; <a href="CONTRIBUTE.md">Contribute</a>
 </p>
 
-**Passie** is an open-source prototype from [KnowAll AI](https://knowall.ai) for approving an AI agent’s access to a single vault item from your phone.
+**Passie** is an open-source project from [KnowAll AI](https://knowall.ai). Review a signed request on your phone without a desktop bridge or a Proton owner session on the workstation.
 
-Imagine you’re away from your desk and Codex needs to check a setting before a deployment. You can see which computer is asking, what it wants to read and for how long. If you approve, you can paste an encrypted reply back into the same chat.
+> [!WARNING]
+> **Experimental.** Passie verifies consent. Token creation, verification and revocation remain separate steps in Proton Pass. Released builds may still show the older demo.
 
-> [!IMPORTANT]
-> **Prototype with fictional credentials only.** The paired app and CLI exchange real signed requests and encrypted replies. They cannot sign into Proton Pass or grant real access. Keep passwords, access tokens and private keys out of Passie and chat.
+## Review a vault request
 
-## Use your phone
+1. Select **Switch account** and check the local profile. In the [CLI](cli/README.md#request-a-vault-decision), run `node index.js vault-request`. A new profile needs no pairing. Use `--once` to make a one-off request even when a phone is already paired.
+2. Scan the QR in Passie or open the printed link. Compare the request code over a trusted channel. Check the agent, profile, purpose, vault and duration. Viewer covers **all items in the named vault**. Request labels are readable and supplied by the requester. One-off agents are unverified.
+3. Approve or reject with biometrics. Complete verification within five minutes. Choose the return method when making the request.
+   - **Offline by default**. Run `node index.js vault-verify` and paste the signed receipt at the prompt. For a one-off response, enter the phone fingerprint from the phone screen over an independent trusted channel. An existing pairing checks the pinned phone key automatically.
+   - **Optional automatic return**. Start with `node index.js vault-request --remote` and leave it running. Passie returns an encrypted decision through ntfy.sh. Anyone who sees the link can read and answer this request. The responder's identity remains unverified. If the relay disconnects, use offline verification with the original receipt and phone fingerprint. If no QR appeared, run `node index.js cancel`, then retry with `--once`.
+4. Check **Access history** for decisions recorded on this phone. Signing a receipt gives the agent no access. Only create an agent token if you have a separate secure way to supply it. In [Proton Pass](https://pass.proton.me/), check the signed-in account, then go to **Settings → Access tokens**. Limit access to the requested vault, Viewer role and duration or less. To revoke, delete the matching token in Proton.
 
-1. Set up the [React Native app](app/README.md) and [workstation CLI](cli/README.md). Choose **Personal** or **KnowAll**. Pair each profile once, checking both device fingerprints over a trusted channel.
+Passie does not log in to Proton or deliver tokens. The app records up to 24 local decisions per profile. Grant and deletion reports are manual. Scheduled expiry uses the time of your report and the requested duration. Check actual permissions and expiry in [Proton](https://proton.me/support/pass-access-tokens). Never paste a token into chat. An optional **Previous connection** entry is for profiles paired with the earlier experimental bridge. Verify revocation in Proton before disconnecting it.
+
+## Paired demo
+
+1. Set up the [React Native app](app/README.md) and [workstation CLI](cli/README.md). Use the same profile identifier on both devices. Pair each profile once, checking both device fingerprints over a trusted channel.
 2. Ask for a demo read on the workstation. Scan the QR, open the `passie:request/` link, or paste it into the app. Review the account, device, item and deadline before confirming with biometrics.
 3. Copy the encrypted `passie:reply/` back to the original chat or CLI prompt. The workstation verifies it once. If you decline, cancel the pending request on the workstation.
 
-Switching between profiles keeps each pairing intact. Passie remembers the last profile and rejects requests for the other one. The phone can also run a practice request on its own. No relay, web service or background listener is required.
+Switching between profiles keeps each pairing intact. Passie remembers the last profile and rejects requests for the other one. This paired workflow runs offline.
 
 ## Try the demo
 
@@ -51,6 +60,8 @@ The **five-minute** deadline to return a reply is enforced. The **one-hour** vau
 
 ## How it works
 
+The following messages belong to the offline demo. The CLI documents the separate vault decision protocol.
+
 | Step | What Passie does |
 | --- | --- |
 | **Request** | The workstation signs a request with a unique ID and a fresh public key for the reply. The QR code and `passie:request/` link carry the same readable request. |
@@ -63,6 +74,7 @@ The short code helps you compare screens. It grants no access. A compromised wor
 
 | Directory | Purpose |
 | --- | --- |
+| [bridge](bridge/) | Earlier experimental issuer and recovery instructions |
 | [app](app/) | Expo and TypeScript app for iOS and Android |
 | [cli](cli/) | Workstation pairing, requests and verification |
 | [skills](skills/) | Passie skill for Codex and the offline browser demo |
@@ -73,13 +85,13 @@ The short code helps you compare screens. It grants no access. A compromised wor
 ## What’s next
 
 - **Agent tools** — an MCP integration so a local helper can perform an approved action and return only the result to the agent.
-- **Vault integrations** — starting with Proton Pass. Its [official CLI](https://developer.proton.me/pass-cli/guides/install) runs on desktop platforms. Live issuance needs a trusted integration that keeps privileged sessions off the agent’s machine.
+- **Provisioning** — safer initial token delivery and independently verified expiry across providers.
 
 Passie is an independent KnowAll AI project. It has no affiliation with Proton.
 
 ## Build from source
 
-Use Node.js 22 or later and npm.
+Use Node.js 22.13 or later and npm.
 
 ```sh
 git clone https://github.com/KnowAll-AI/passie.git
