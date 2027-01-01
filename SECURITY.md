@@ -61,3 +61,9 @@ The [optional lab module](native/proton/README.md) adds a privileged, in-memory 
 ## One-time discovery
 
 [Discovery](docs/discovery.md) discloses user-selected names to the waiting job. Treat titles and usernames as sensitive, untrusted input. A job can retain these values. Keep request terms generic since signed links are readable. The phone retrieves items under an owner session for local filtering. Never serialise item objects, resolve custom fields by name, substitute email for username or use a Viewer token for discovery. A valid discovery result grants no permissions.
+
+## Phone-only login selection
+
+The [item grant lab](docs/phone-search.md) gives a dedicated pre-provisioned agent full read access to selected logins. A compromised agent can request access and copy any granted content immediately. The owner device must verify the agent key, expiry, selected item IDs, empty initial scope and exact Viewer grants. An authenticated request proves possession of key material only. The caller must independently recognise the job. Keep the phone's owner session off the workstation, prevent concurrent reuse or renewal and revoke the dedicated agent in Proton after use.
+
+Search results stay in the native phone picker. Search terms are visible in the link. A count observed by the CLI cannot prove which items were selected. Grants are sequential and rollback is best effort. Review interrupted or uncertain grants in Proton. Expiration and deletion cannot recall copied credentials. Keep this path restricted to synthetic research until device and provider testing, security review and distribution checks are complete.

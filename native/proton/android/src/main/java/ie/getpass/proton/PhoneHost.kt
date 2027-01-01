@@ -36,7 +36,12 @@ internal class PhoneHost(private val current: () -> Activity?) : PhonePlatform {
   }.getOrDefault(false)
 
   // Keep even the unselected names out of JS, screenshots and application logs.
-  override fun pick(title: String, options: List<String>): List<UInt> = runCatching {
+  override fun pick(title: String, options: List<String>) = choose(title, options)
+
+  override fun pickItems(details: String, options: List<String>, count: UInt) =
+    choose("Select ${count} for read access", options, details, count.toInt())
+
+  private fun choose(title: String, options: List<String>, details: String = "", required: Int = 0): List<UInt> = runCatching {
     if (Looper.myLooper() == Looper.getMainLooper() || options.size !in 1..500) return emptyList()
     // The previous picker may still be handing focus back to the activity.
     for (i in 1..20) {
@@ -55,6 +60,10 @@ internal class PhoneHost(private val current: () -> Activity?) : PhonePlatform {
           return@execute
         }
         val list = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+        if (details.isNotEmpty()) list.addView(android.widget.TextView(activity).apply {
+          text = details
+          setPadding(24, 20, 24, 20)
+        })
         val choices = options.map { value ->
           CheckBox(activity).apply {
             text = value
@@ -84,8 +93,8 @@ internal class PhoneHost(private val current: () -> Activity?) : PhonePlatform {
         choices.forEach { box ->
           box.setOnCheckedChangeListener { _, _ ->
             val count = choices.count { it.isChecked }
-            next.isEnabled = count in 1..25
-            next.text = "Continue ($count/25)"
+            next.isEnabled = if (required > 0) count == required else count in 1..25
+            next.text = "Continue ($count/${if (required > 0) required else 25})"
           }
         }
       } catch (_: Exception) { done.countDown() }
@@ -175,7 +184,7 @@ internal class PhoneHost(private val current: () -> Activity?) : PhonePlatform {
     if (account == null || records.has(topic) ||
         records.keys().asSequence().any { pending(records.getJSONObject(it)) }) return@edit false
     records.put(topic, JSONObject().put("owner", account).put("expires", expiry)
-      .put("handle", "").put("pending", true))
+      .put("handle", if (topic.startsWith("items-")) topic.removePrefix("items-") else "").put("pending", true))
     true
   }
   override fun created(topic: String, id: String) = edit { records ->

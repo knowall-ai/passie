@@ -17,6 +17,8 @@
 
 **Passie** is an open-source project from [KnowAll AI](https://knowall.ai). Review a signed request on your phone without a desktop bridge or a Proton owner session on the workstation.
 
+**Android research** · [Choose individual logins on the phone](docs/phone-search.md). Search existing vaults privately, then grant selected logins to a dedicated empty agent. This requires prior provisioning and still needs live validation.
+
 > [!WARNING]
 > **Experimental.** Passie verifies consent. Token creation, verification and revocation remain separate steps in Proton Pass. Released builds may still show the older demo.
 

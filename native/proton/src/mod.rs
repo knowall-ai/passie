@@ -8,3 +8,4 @@ mod in_memory_fs;
 mod issuer;
 mod phone;
 mod discovery;
+mod items;

@@ -43,6 +43,22 @@ try {
     });
     return { mode, job };
   });
+  const key = randomBytes(32);
+  const { link } = require("../../cli/request-items").requestItems({
+    profile: "studio",
+    count: 2,
+    purpose: "Check build",
+    terms: ["Server", "Build"],
+    expiresAt: Math.floor(Date.now() / 1000) + 900,
+    token:
+      "pst_" +
+      randomBytes(20).toString("hex") +
+      "::" +
+      key.toString("base64url"),
+  });
+  fs.writeFileSync(temp + "/items", link + "\n" + key.toString("hex"), {
+    mode: 0o600,
+  });
   const tests = spawnSync(
     process.argv[2],
     ["passie::", "personal_access_token::", "--test-threads=1"],

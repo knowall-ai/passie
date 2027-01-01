@@ -33,6 +33,7 @@ import { AccessHistory } from "../AccessHistory";
 import { connectedOrigin } from "../bridge";
 import { ProtonPanel } from "../ProtonPanel";
 import { proton, signOut, type Owner } from "../proton";
+import { ItemPanel, inspectItems } from "../ItemPanel";
 import { DiscoveryPanel } from "../DiscoveryPanel";
 import { inspectDiscovery, type DiscoveryRequest } from "@passie/protocol";
 import { GrantPanel } from "../GrantPanel";
@@ -46,6 +47,7 @@ const build =
 
 type Screen =
   | { kind: "home" | "profiles" | "live" | "scan" | "forget" }
+  | { kind: "items"; link: string; request: ReturnType<typeof inspectItems> }
   | { kind: "discover"; link: string; request: DiscoveryRequest }
   | { kind: "grant"; link: string; request: GrantRequest }
   | { kind: "review"; item: Review }
@@ -115,6 +117,21 @@ export default function Passie() {
     void run(async () => {
       const link = (await input).trim();
       try {
+        if (link.startsWith("passie:items/")) {
+          if (!proton) {
+            show(
+              { kind: "home" },
+              "Item grants require the Android research build.",
+            );
+            return;
+          }
+          show({
+            kind: "items",
+            link,
+            request: inspectItems(link, active.account),
+          });
+          return;
+        }
         if (link.startsWith("passie:discover/")) {
           if (!proton) {
             show(
@@ -153,6 +170,7 @@ export default function Passie() {
 
   function isApprovalLink(url: string) {
     return (
+      url.startsWith("passie:items/") ||
       url.startsWith("passie:discover/") ||
       url.startsWith("passie:grant/") ||
       url.startsWith("passie:once/") ||
@@ -219,6 +237,17 @@ export default function Passie() {
             setProfile(await openProfile());
             close();
           }}
+        />
+      );
+    if (screen.kind === "items")
+      return (
+        <ItemPanel
+          key={screen.request.nonce}
+          owner={owner}
+          setOwner={setOwner}
+          link={screen.link}
+          request={screen.request}
+          close={close}
         />
       );
     if (screen.kind === "discover")

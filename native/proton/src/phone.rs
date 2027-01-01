@@ -18,6 +18,7 @@ pub trait PhonePlatform: Send + Sync {
     fn open_login(&self, url: String) -> bool;
     fn confirm(&self, description: String) -> bool;
     fn pick(&self, title: String, options: Vec<String>) -> Vec<u32>;
+    fn pick_items(&self, details: String, options: Vec<String>, count: u32) -> Vec<u32>;
     fn consume(&self, topic: String, expiry: i64) -> bool;
     fn reserve(&self, topic: String, expiry: i64) -> bool;
     fn created(&self, topic: String, id: String) -> bool;
@@ -113,6 +114,17 @@ impl PhoneOwner {
                 })
                 .collect::<Vec<_>>();
             Ok(json!({"ok":true,"agents":items}))
+        }))
+    }
+    pub fn items(&self, link: String) -> String {
+        output(self.runtime.block_on(async {
+            let session = self.session.lock();
+            ensure!(session.authenticated());
+            let owner = session.owner.as_ref().unwrap();
+            let user = owner.get_user_info_user().await?;
+            ensure!(session.expected_user.as_ref() == Some(&user.id));
+            super::items::grant(owner, &link, &self.profile, &user.email, self.host.0.as_ref()).await?;
+            Ok(json!({"ok":true}))
         }))
     }
     pub fn discover(&self, link: String, code: String) -> String {

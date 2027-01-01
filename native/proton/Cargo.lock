@@ -4160,6 +4160,8 @@ dependencies = [
  "futures",
  "gloo-timers",
  "hex",
+ "hkdf 0.12.4",
+ "hmac 0.12.1",
  "jiff 0.2.46",
  "js-sys",
  "muon",
