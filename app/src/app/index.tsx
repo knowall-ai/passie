@@ -223,13 +223,14 @@ export default function Passie() {
             id={account}
             disabled={busy}
             open={() => {
+              if (locking.current) return;
               if (owner) {
                 void run(async () => {
                   await signOut();
                   setOwner(undefined);
                   show({ kind: "profiles" });
                 }, "Could not disconnect Proton.");
-              } else if (!locking.current) show({ kind: "profiles" });
+              } else show({ kind: "profiles" });
             }}
           />
           {proton && (

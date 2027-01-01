@@ -68,7 +68,8 @@ internal class PhoneHost(private val current: () -> Activity?) : PhonePlatform {
     } finally { cancel.cancel() }
   }.getOrDefault(false)
 
-  // Journal contains a request digest, expiry and optional token ID digest only.
+  // Scope recovery to the authenticated provider account, even after a profile switch.
+  var account: String? = null
   // Uncertain attempts survive a crash and block another grant until reconciled.
   private fun edit(change: (JSONObject) -> Boolean): Boolean = runCatching {
     val dir = current()?.noBackupFilesDir ?: return false
@@ -91,11 +92,14 @@ internal class PhoneHost(private val current: () -> Activity?) : PhonePlatform {
     }
   }.getOrDefault(false)
 
+  private fun pending(item: JSONObject) =
+    item.getString("owner") == account && item.getBoolean("pending")
+
   override fun reserve(topic: String, expiry: Long) = edit { records ->
-    if (records.has(topic) || records.keys().asSequence().any {
-        records.getJSONObject(it).getString("handle").isEmpty()
-      }) return@edit false
-    records.put(topic, JSONObject().put("expires", expiry).put("handle", ""))
+    if (account == null || records.has(topic) ||
+        records.keys().asSequence().any { pending(records.getJSONObject(it)) }) return@edit false
+    records.put(topic, JSONObject().put("owner", account).put("expires", expiry)
+      .put("handle", "").put("pending", true))
     true
   }
   override fun created(topic: String, id: String) = edit { records ->
@@ -104,20 +108,31 @@ internal class PhoneHost(private val current: () -> Activity?) : PhonePlatform {
     true
   }
   override fun removed(topic: String) {
-    edit { records -> records.getJSONObject(topic).put("handle", "deleted"); true }
+    complete(topic)
+  }
+  // Keep a replay tombstone even after deletion.
+  fun complete(topic: String) = edit { records ->
+    val item = records.getJSONObject(topic)
+    if (!pending(item)) return@edit false
+    item.put("pending", false)
+    true
   }
   fun revoked(handle: String) = edit { records ->
     for (key in records.keys()) {
       val item = records.getJSONObject(key)
-      if (item.getString("handle") == handle) item.put("handle", "deleted")
+      if (pending(item) && item.getString("handle") == handle) item.put("pending", false)
     }
     true
   }
-  fun uncertain(): Boolean {
-    var pending = false
-    return !edit { records ->
-      pending = records.keys().asSequence().any { records.getJSONObject(it).getString("handle").isEmpty() }
+  fun unresolved(): List<Pending> {
+    val result = mutableListOf<Pending>()
+    check(edit { records ->
+      for (topic in records.keys()) {
+        val item = records.getJSONObject(topic)
+        if (pending(item)) result.add(Pending(topic, item.getString("handle"), item.getLong("expires")))
+      }
       true
-    } || pending
+    })
+    return result
   }
 }

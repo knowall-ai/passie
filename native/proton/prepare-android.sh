@@ -32,3 +32,12 @@ export EXPO_OFFLINE=1
 npx --no-install expo prebuild --platform android --no-install
 # Match the platform biometric prompt API and the only compiled ABI.
 printf '\nandroid.minSdkVersion=30\nreactNativeArchitectures=arm64-v8a\n' >> android/gradle.properties
+# This scratch project contains a privileged research client. Forbid release tasks.
+cat >>android/app/build.gradle <<'GRADLE'
+
+gradle.taskGraph.whenReady { graph ->
+  if (graph.allTasks.any { it.project == project && it.name.toLowerCase().contains('release') }) {
+    throw new GradleException("Passie issuer lab cannot build release artifacts")
+  }
+}
+GRADLE

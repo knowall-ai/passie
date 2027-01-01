@@ -16,7 +16,7 @@ This separate lab build tests whether a phone can issue a real, limited agent cr
 ## Boundaries and recovery
 
 - The phone becomes a privileged owner client. The system browser sees the login URL and may retain its own session. JavaScript sees profile details, the terminal code, agent labels, expiry, opaque handles and the sealed reply. It must never receive owner session material or a plaintext agent token from the native module.
-- The Android journal in the app’s no-backup directory records request digests, expiry and token ID digests. Reserving before creation prevents concurrent consumption. An unknown creation result blocks new grants until the local reservation expires. A crash after creation, failed delivery or failed cleanup can leave a token active. Check for unexpected `Passie-` entries in Proton and delete them. Clearing local data loses replay state. Provider-side sessions may outlive local process death.
+- The Android journal in the app’s no-backup directory records account, request and token ID digests, expiry and pending state. A reservation blocks another grant for that account until confirmed delivery, deletion, reconciliation or expiry. If a post-creation check or delivery fails, the native host requests deletion with biometric confirmation. A failed or cancelled cleanup stays pending. Refreshing the complete agent inventory retries cleanup, using the exact handle when known. If creation was interrupted before the ID was received, recovery requires a unique generated name and expiry match plus biometric confirmation. Allow at least a minute after creation before a missing record can clear. A crash after creation, failed delivery or failed cleanup can leave a token active. Check for unexpected `Passie-` entries in Proton and delete them. Clearing local data loses replay state. Provider-side sessions may outlive local process death.
 - Session reuse across restarts, accounts with an additional Pass password, iOS integration and device-level end-to-end tests remain open. The normal Expo app excludes this module. Its existing manual transfer and consent flows remain separate.
 - No upstream files are edited in place. The staging script adds the adapter to an isolated copy to reach the exact parent share identifier, reject partial inventories and reuse in-memory storage implementations. Audit these changes whenever the upstream revision changes.
 
@@ -35,6 +35,13 @@ export CARGO_TARGET_DIR="$PASS_BUILD/target"
 export CARGO_PROFILE_DEV_DEBUG=0
 bash check.sh fetch
 bash check.sh test
+```
+
+Test the recovery decisions separately with Kotlin 2.2 and a JDK.
+
+```sh
+kotlinc android/src/main/java/ie/getpass/proton/Pending.kt tests/PendingTest.kt -include-runtime -d "$PASS_BUILD/recovery.jar"
+java -jar "$PASS_BUILD/recovery.jar"
 ```
 
 For Android ARM64 on Linux, set `ANDROID_HOME` to the SDK directory. The lab app uses Android 11 or later. The build also resolves npm and Gradle dependencies. Generated sources, keys, build outputs and the upstream checkout stay outside the repository.

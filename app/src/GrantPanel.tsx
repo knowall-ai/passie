@@ -11,7 +11,7 @@ import {
 } from "@passie/protocol";
 import { appendDecision, checkHistorySpace, reportAccess } from "./accessLog";
 import { ProtonPanel } from "./ProtonPanel";
-import { issue, proton, type Owner } from "./proton";
+import { finish, issue, proton, type Owner } from "./proton";
 import { profiles } from "./profiles";
 import { sendEnvelope } from "./returnDecision";
 import { Button, Heading, Row, s } from "./ui";
@@ -71,12 +71,23 @@ export function GrantPanel({
     setBusy(true);
     setNotice("");
     setToken("");
+    let issued = false;
     try {
       await checkHistorySpace(account, id);
       let encrypted: string | undefined;
       if (approve && proton) {
-        if (!alive.current || !connected) throw Error();
+        const verified = inspectGrant(link, account);
+        if (
+          !alive.current ||
+          !connected ||
+          verified.topic !== request.topic ||
+          verified.id !== request.id ||
+          verified.sender !== request.sender ||
+          verified.key !== request.key
+        )
+          throw Error();
         encrypted = await issue(account, link, code);
+        issued = true;
       } else {
         const confirmed = await authenticateAsync({
           promptMessage: approve
@@ -142,6 +153,16 @@ export function GrantPanel({
       )
         throw Error();
       const sent = await sendEnvelope(checked.topic, body);
+      if (issued) {
+        issued = false;
+        await finish(account, checked.topic, sent);
+        if (!sent) {
+          setNotice(
+            "Delivery uncertain. Proton confirmed token deletion. Check the job before retrying.",
+          );
+          return;
+        }
+      }
       if (approve && sent) {
         try {
           await reportAccess(account, id, "grant");
@@ -160,6 +181,23 @@ export function GrantPanel({
             : "Rejection sent. No token was released.",
       );
     } catch {
+      if (issued) {
+        try {
+          await finish(account, request.topic, false);
+          setNotice(
+            "The job could not be confirmed. Proton confirmed token deletion.",
+          );
+          return;
+        } catch {
+          /* Recovery is still pending in the native journal. */
+        }
+      }
+      if (approve && proton) {
+        setNotice(
+          "Could not complete the request. Refresh Proton agents to check for unfinished grants and confirm any cleanup. Check Proton directly if this fails.",
+        );
+        return;
+      }
       setNotice(
         "Could not complete the request. Remove any issued token in Proton and start again.",
       );

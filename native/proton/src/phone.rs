@@ -86,7 +86,7 @@ impl PhoneOwner {
                     "Link {} to Passie profile {}?",
                     user.email, self.profile
                 )));
-                Ok(json!({"ok":true,"email":user.email,"name":user.name}))
+                Ok(json!({"ok":true,"email":user.email,"owner":handle(&user.id)}))
             }
             .await;
             if check.is_err() {

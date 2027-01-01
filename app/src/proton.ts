@@ -7,6 +7,7 @@ interface Provider {
   inventory(profile: string): Promise<string>;
   revoke(profile: string, handle: string): Promise<string>;
   approve(profile: string, link: string, code: string): Promise<string>;
+  finish(profile: string, topic: string, delivered: boolean): Promise<string>;
   disconnect(): Promise<string>;
 }
 
@@ -79,14 +80,28 @@ export async function issue(
   const request = inspectGrant(link, profile);
   if (!matchesGrantCode(request, code)) throw Error();
   const { topic, body } = await result(proton?.approve(profile, link, code));
-  await active(profile);
-  if (
-    topic !== inspectGrant(link, profile).topic ||
-    typeof body !== "string" ||
-    !/^[A-Za-z0-9_-]{43}\.[A-Za-z0-9_-]{32}\.[A-Za-z0-9_-]{100,2600}$/.test(
-      body,
+  try {
+    await active(profile);
+    if (
+      topic !== inspectGrant(link, profile).topic ||
+      typeof body !== "string" ||
+      !/^[A-Za-z0-9_-]{43}\.[A-Za-z0-9_-]{32}\.[A-Za-z0-9_-]{100,2600}$/.test(
+        body,
+      )
     )
-  )
+      throw Error();
+    return body;
+  } catch {
+    await finish(profile, request.topic, false);
     throw Error();
-  return body;
+  }
+}
+
+// Native looks up the exact pending entry. Never take a deletion target from a reply.
+export async function finish(
+  profile: string,
+  topic: string,
+  delivered: boolean,
+) {
+  await result(proton?.finish(profile, topic, delivered));
 }

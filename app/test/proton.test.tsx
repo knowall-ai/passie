@@ -13,6 +13,7 @@ import { issue, type Owner } from "../src/proton";
 import { sendEnvelope } from "../src/returnDecision";
 
 const mockNative = {
+  finish: jest.fn(),
   connect: jest.fn(),
   approve: jest.fn(),
   inventory: jest.fn(),
@@ -48,6 +49,7 @@ beforeEach(() => {
   jest.useFakeTimers();
   jest.resetAllMocks();
   mockActive = account;
+  mockNative.finish.mockResolvedValue(success);
   mockNative.connect.mockResolvedValue(success);
   mockNative.disconnect.mockResolvedValue(success);
 });
@@ -104,6 +106,7 @@ test("grant link signs in then requires explicit approval without a token field"
   await tap("Approve with Proton");
   expect(await screen.findByText(/Encrypted token sent/)).toBeTruthy();
   const [topic, body] = jest.mocked(sendEnvelope).mock.calls[0]!;
+  expect(mockNative.finish).toHaveBeenCalledWith(account, r.topic, true);
   expect(topic).toBe(r.topic);
   expect(openGrant(p, account, body)).toBe(token);
   expect(sendEnvelope).toHaveBeenCalledTimes(1);
@@ -166,3 +169,58 @@ test("inventory displays expiry, revokes by handle and refreshes after confirmat
   await tap("Disconnect Proton");
   expect(mockNative.disconnect).toHaveBeenCalled();
 });
+
+test.each(["storage", "relay", "cleanup"])(
+  "keeps a native cleanup path after a %s failure",
+  async (stage) => {
+    const p = createGrant(randomBytes, scope);
+    const request = inspectGrant(p.link, account);
+    const token =
+      "pst_" +
+      randomBytes(20).toString("hex") +
+      "::" +
+      randomBytes(20).toString("hex");
+    mockNative.approve.mockResolvedValue(
+      JSON.stringify({
+        ok: true,
+        topic: request.topic,
+        body: sealGrant(p.link, account, p.challenge, token, randomBytes),
+      }),
+    );
+    if (stage === "storage")
+      require("../src/accessLog").appendDecision.mockRejectedValueOnce(Error());
+    if (stage === "cleanup")
+      mockNative.finish.mockResolvedValueOnce('{"ok":false}');
+    jest.mocked(sendEnvelope).mockResolvedValue(false);
+    await render(
+      <GrantPanel
+        request={request}
+        link={p.link}
+        account={account}
+        close={() => {}}
+        setOwner={() => {}}
+        owner={{ email, profile: account }}
+      />,
+    );
+    await fireEvent.changeText(
+      await screen.findByLabelText("Terminal code"),
+      p.challenge,
+    );
+    await tap("Approve with Proton");
+    expect(
+      await screen.findByText(
+        stage === "cleanup"
+          ? /Refresh Proton agents/
+          : /Proton confirmed token deletion/,
+      ),
+    ).toBeTruthy();
+    expect(mockNative.finish).toHaveBeenCalledWith(
+      account,
+      request.topic,
+      false,
+    );
+    expect(mockNative.finish).toHaveBeenCalledTimes(1);
+    expect(sendEnvelope).toHaveBeenCalledTimes(stage === "storage" ? 0 : 1);
+  },
+  20000,
+);
