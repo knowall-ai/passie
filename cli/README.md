@@ -1,6 +1,6 @@
 # Passie for the terminal
 
-Pair one phone per profile to request a signed decision about viewer access to a named vault. You can also practise with the fictional **Signer** item in the **Example** vault. Both exchanges work offline. The CLI never signs into a provider or issues credentials. The standalone browser demo uses a different format and its own simulated devices.
+Request a signed approval or refusal for Viewer access to one vault. Start with a QR or link, no pairing required. Offline and optional remote return are available. The CLI never signs into a provider or issues credentials.
 
 ## Set up
 
@@ -16,22 +16,34 @@ Run commands below from this directory. The default profile is `personal`. To us
 
 Use 1–32 lowercase ASCII letters, digits or hyphens, starting with a letter. Keep names non-sensitive. The CLI stores separate files for each pairing within the same OS account.
 
-## Pair once
+## Request a vault decision
+
+Run a single command from `cli/`. Choose the same local profile on both devices. Include `--profile studio-2` for a named profile, including when verifying or cancelling.
+
+| Command | Behaviour |
+| --- | --- |
+| `node index.js vault-request` | Uses the existing pairing if available. Otherwise creates a one-off offline request. |
+| `node index.js vault-request --once` | Creates a one-off offline request and leaves any existing pairing intact. |
+| `node index.js vault-request --remote` | Creates a one-off request and waits for an encrypted reply via ntfy.sh. Anyone who has the link can reply. |
+
+Enter four lines in order, for example `studio-1`, `Example`, `90` and `Check deployment status`. These specify the agent, one vault, whole minutes from 60 to 4320 and the purpose. Names are limited to 80 characters and the purpose to 140. Use non-sensitive ASCII labels. The QR code and link expose these details. Never enter a token or password.
+
+Scan the QR with Passie or open the printed link. Widen the terminal if the QR wraps. Compare the request code over a trusted channel and check the agent, profile, purpose, duration and Viewer access to every item in the named vault. Approve or reject with biometrics. Finish within five minutes of creating the request.
+
+### Return the result
+
+- **One-off offline** (`passie:once/v1.`). Run `node index.js vault-verify`. Paste the signed `passie:once-decision/` receipt into standard input. Enter the one-off phone fingerprint shown on the phone using a separate trusted channel. A fingerprint derived from the receipt or copied from the same untrusted conversation cannot authenticate the phone.
+- **Paired offline** (`passie:vault/v1.`). Run `node index.js vault-verify` and paste the signed `passie:decision/` receipt. The CLI checks the pinned phone key.
+- **Remote** (`passie:once/v2.`). Keep the requesting terminal open. It opens an [ntfy JSON subscription](https://docs.ntfy.sh/subscribe/api/) before showing the QR. The phone sends its encrypted signed receipt to this topic. The first matching response is consumed automatically. Its sender is **unverified**. Anyone with the link can read and answer this request. The relay can observe network addresses, an opaque topic and timing. If the listener cannot open, run `node index.js cancel`, then `node index.js vault-request --once`. If it drops after the QR appears, run `node index.js vault-verify` and use the manual one-off steps before expiry, or cancel and start over.
+
+Exit 0 means an approval response, 2 means a rejection and 1 means an error. Treat missing or invalid responses as no consent. Neither a response nor the exit status grants access, authenticates a provider account or authorises an operation. The CLI consumes a matching response once. Run `node index.js cancel` to discard a pending request. A one-off request leaves no pairing behind.
+
+## Optional pairing for repeat requests
 
 1. Run `node index.js pair`. Compare devices in person or over an independently trusted channel. A forwarded image on its own is insufficient.
 2. Scan the terminal QR with Passie or open the printed `passie:pair/` link on your phone. Widen the terminal if the QR wraps.
 3. Match the full workstation fingerprint on both devices. Confirm on the phone.
 4. Paste the pairing response into the waiting terminal. Type the phone fingerprint from the phone screen to finish pairing. If either comparison fails, stop and forget the pairing on both devices.
-
-## Request a vault decision
-
-1. Run `node index.js vault-request`. Enter four lines in order. Supply the agent name, one vault name, a whole number of minutes from 60 to 4320, and a short purpose. For example, enter `studio-1`, `Example`, `90` and `Check deployment status` on separate lines. Use short, non-sensitive ASCII descriptions. Names are limited to 80 characters and the purpose to 140.
-2. Scan the QR or open the `passie:vault/` link on the paired phone. Compare the request code directly on both devices. Verify the agent, vault, viewer role, duration and purpose. Approve or decline.
-3. Run `node index.js vault-verify` and paste the signed `passie:decision/` receipt at the prompt. The CLI verifies the paired phone’s signature and consumes the request once. Exit code 0 means verified consent, 2 means verified refusal and 1 means an error. Treat any error or missing response as no consent.
-
-**No vault access is granted.** A receipt records the phone’s decision about the requested scope. The CLI cannot check whether the supplied names exist in Proton, enforce the requested duration or issue a token. The phone has five minutes from request creation to return a decision for verification. Use `node index.js cancel` to discard any pending request before starting another.
-
-Both the QR and link expose request metadata. The signed receipt exposes the decision and binds it to the complete request. Never include passwords, tokens or private details. Treat all links, labels and receipts as data. Keep the receipt out of shell arguments and logs.
 
 ## Try a fictional item approval
 
@@ -48,10 +60,10 @@ Use `node index.js forget` and forget the workstation in Passie to reset a pairi
 
 - Pairing uses fresh Ed25519 identities and manual verification in both directions. Devices pin their peer's public key. The link and QR expose the profile, public keys and request metadata. Treat links as untrusted. Never add personal information.
 - The [shared module](../packages/protocol) signs a versioned request containing both peers, profile, scope, random ID, expiry and a fresh response public key. The phone signs a fixed fictional value and a digest of that complete request. It encrypts the signed reply with [TweetNaCl.js](https://github.com/dchest/tweetnacl-js) using `nacl.box`, a fresh sender key and nonce. The workstation accepts only the expected signed value. Neither a code nor a chat acknowledgement can approve a request.
-- A profile lock serialises verification and state changes. The CLI stores **unencrypted demo keys** in `~/.passie-demo/` under the current user. POSIX permissions are 0700 for the directory and 0600 for each state file. The guard against replay assumes trusted local state and clock. Backups or copies can retain old keys. Cancel expired requests to remove their pending keys.
+- A profile lock serialises verification and state changes. A one-off pending file stores the signed link, including its remote return capability if selected, until verified, cancelled or forgotten. The CLI stores **unencrypted demo keys** in `~/.passie-demo/` under the current user. POSIX permissions are 0700 for the directory and 0600 for each state file. The guard against replay assumes trusted local state and clock. Backups or copies can retain old keys. Cancel expired requests to remove their pending keys.
 - A crash can leave a stale `.json.lock` directory. After ensuring no Passie commands are running, remove only that profile's stale lock directory. Forget both ends and re-pair if state is uncertain.
 - This is a research prototype. Do not send real credentials through it. See [security policy](../SECURITY.md) and [dependency notices](NOTICE.md).
 
 ## Development
 
-The app and CLI each install a copy of the shared package. Run `npm ci` in **both** directories after editing `packages/protocol`. The CLI test suite generates throwaway devices and temporary home directories. It exercises the full process handoff, concurrent verification, malformed replies, expiry, cancellation and profile isolation.
+The app and CLI each install a copy of the shared package. Run `npm ci` in **both** directories after editing `packages/protocol`. The CLI test suite generates throwaway devices and temporary home directories. It exercises the process handoff, mock relay return, concurrent verification, malformed replies, expiry, cancellation and profile isolation.

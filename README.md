@@ -22,9 +22,11 @@
 
 ## Review a vault request
 
-1. Select **Switch account** and check the local profile. Pair your agent once using the [CLI instructions](cli/README.md#pair-once). Compare both device fingerprints through a trusted channel.
-2. Have the paired agent run `vault-request`. Scan its QR or open the `passie:vault/` link. Check the code, profile, agent, purpose, vault and duration. Viewer access covers **all items in the named vault**. Labels are supplied by the requester and are visible in the link.
-3. Approve or reject with biometrics. Return only the signed `passie:decision/` receipt to the original agent. It must verify the receipt within five minutes of making the request. Either decision can be consumed once.
+1. Select **Switch account** and check the local profile. In the [CLI](cli/README.md#request-a-vault-decision), run `node index.js vault-request`. A new profile needs no pairing. Use `--once` to make a one-off request even when a phone is already paired.
+2. Scan the QR in Passie or open the printed link. Compare the request code over a trusted channel. Check the agent, profile, purpose, vault and duration. Viewer covers **all items in the named vault**. Request labels are readable and supplied by the requester. One-off agents are unverified.
+3. Approve or reject with biometrics. Complete verification within five minutes. Choose the return method when making the request.
+   - **Offline by default**. Run `node index.js vault-verify` and paste the signed receipt at the prompt. For a one-off response, enter the phone fingerprint from the phone screen over an independent trusted channel. An existing pairing checks the pinned phone key automatically.
+   - **Optional automatic return**. Start with `node index.js vault-request --remote` and leave it running. Passie returns an encrypted decision through ntfy.sh. Anyone who sees the link can read and answer this request. The responder's identity remains unverified. If the relay disconnects, use offline verification with the original receipt and phone fingerprint. If no QR appeared, run `node index.js cancel`, then retry with `--once`.
 4. Check **Access history** for decisions recorded on this phone. Signing a receipt gives the agent no access. Only create an agent token if you have a separate secure way to supply it. In [Proton Pass](https://pass.proton.me/), check the signed-in account, then go to **Settings → Access tokens**. Limit access to the requested vault, Viewer role and duration or less. To revoke, delete the matching token in Proton.
 
 Passie does not log in to Proton or deliver tokens. The app records up to 24 local decisions per profile. Grant and deletion reports are manual. Scheduled expiry uses the time of your report and the requested duration. Check actual permissions and expiry in [Proton](https://proton.me/support/pass-access-tokens). Never paste a token into chat. An optional **Previous connection** entry is for profiles paired with the earlier experimental bridge. Verify revocation in Proton before disconnecting it.
@@ -35,7 +37,7 @@ Passie does not log in to Proton or deliver tokens. The app records up to 24 loc
 2. Ask for a demo read on the workstation. Scan the QR, open the `passie:request/` link, or paste it into the app. Review the account, device, item and deadline before confirming with biometrics.
 3. Copy the encrypted `passie:reply/` back to the original chat or CLI prompt. The workstation verifies it once. If you decline, cancel the pending request on the workstation.
 
-Switching between profiles keeps each pairing intact. Passie remembers the last profile and rejects requests for the other one. No relay, web service or background listener is required.
+Switching between profiles keeps each pairing intact. Passie remembers the last profile and rejects requests for the other one. This paired workflow runs offline.
 
 ## Try the demo
 

@@ -12,6 +12,9 @@ const requestPrefix = "passie:request/v1.";
 const replyPrefix = "passie:reply/v1.";
 const vaultPrefix = "passie:vault/v1.";
 const decisionPrefix = "passie:decision/v1.";
+const oncePrefix = "passie:once/v1.";
+const remotePrefix = "passie:once/v2.";
+const onceDecisionPrefix = "passie:once-decision/v1.";
 const now = () => Math.floor(Date.now() / 1000);
 
 function check(ok) {
@@ -297,24 +300,35 @@ function decodeLabel(text) {
   return String.fromCharCode(...decode(text, Math.floor(text.length * 3 / 4)));
 }
 
+// Share scope validation and deadline checks while keeping the paired v1 wire
+// format unchanged. A one-off link has its own prefix and no destination key.
+function vaultFields(randomBytes, scope) {
+  validateScope(scope);
+  return [
+    encode(randomBytes(16)), now() + lifetime, scope.role, scope.durationMinutes,
+    encodeLabel(scope.agent), encodeLabel(scope.vault), encodeLabel(scope.purpose),
+  ];
+}
+
 function createVaultRequest(desktop, phone, randomBytes, scope, account = "personal") {
   decode(phone, 32);
   check(phone !== desktop.publicKey);
-  validateScope(scope);
   const message = vaultPrefix + [
-    profile(account), desktop.publicKey, phone, encode(randomBytes(16)),
-    now() + lifetime, scope.role, scope.durationMinutes,
-    encodeLabel(scope.agent), encodeLabel(scope.vault), encodeLabel(scope.purpose),
+    profile(account), desktop.publicKey, phone, ...vaultFields(randomBytes, scope),
   ].join(".");
   return signedLink(message, desktop);
 }
 
 function inspectVaultRequest(link, desktop, phone, account = "personal") {
-  const [claimed, sender, receiver, id, deadline, role, minutes,
-    agent, vault, purpose, signature] = fields(link, vaultPrefix, 11);
+  const [claimed, sender, receiver, ...rest] = fields(link, vaultPrefix, 11);
   check(profile(account) === claimed && desktop === sender &&
     phone === receiver && sender !== receiver);
   decode(receiver, 32);
+  return inspectVaultFields(link, sender, account, rest);
+}
+
+function inspectVaultFields(link, sender, account, rest) {
+  const [id, deadline, role, minutes, agent, vault, purpose, signature] = rest;
   decode(id, 16);
   verifyLink(link, signature, sender);
   check(/^\d{10}$/.test(deadline) && /^[1-9]\d{1,3}$/.test(minutes));
@@ -347,6 +361,94 @@ function verifyVaultReceipt(link, receipt, desktop, phone, account = "personal")
   return decision;
 }
 
+// No identity is pinned or reused. Self-signatures establish possession only.
+// Compare the request code and return fingerprint over an independent channel.
+function createOnceRequest(
+  randomBytes,
+  scope,
+  account = "personal",
+  remote = false,
+) {
+  check(typeof remote === "boolean");
+  const desktop = generateIdentity(randomBytes);
+  const message =
+    (remote ? remotePrefix : oncePrefix) +
+    [
+      profile(account),
+      desktop.publicKey,
+      ...vaultFields(randomBytes, scope),
+    ].join(".");
+  return signedLink(message, desktop);
+}
+
+function inspectOnceRequest(link, account = "personal") {
+  const remote = typeof link === "string" && link.startsWith(remotePrefix);
+  const [claimed, desktop, ...rest] = fields(
+    link,
+    remote ? remotePrefix : oncePrefix,
+    10,
+  );
+  check(profile(account) === claimed);
+  return {
+    ...inspectVaultFields(link, desktop, account, rest),
+    desktop,
+    remote,
+  };
+}
+
+function decideOnceRequest(link, phone, decision, account = "personal") {
+  const { desktop } = inspectOnceRequest(link, account);
+  check(phone.publicKey !== desktop);
+  check(decision === "approve" || decision === "decline");
+  const digest = encode(nacl.hash(ascii(link)));
+  return signedLink(
+    onceDecisionPrefix + [decision, phone.publicKey, digest].join("."),
+    phone,
+  );
+}
+
+function inspectOnceReceipt(receipt) {
+  const [decision, phone, digest, signature] = fields(
+    receipt,
+    onceDecisionPrefix,
+    4,
+  );
+  check(decision === "approve" || decision === "decline");
+  decode(digest, 64);
+  verifyLink(receipt, signature, phone);
+  return { decision, phone, digest };
+}
+
+function matchOnceReceipt(link, receipt, account) {
+  const { desktop, remote } = inspectOnceRequest(link, account);
+  const { decision, phone, digest } = inspectOnceReceipt(receipt);
+  check(phone !== desktop && digest === encode(nacl.hash(ascii(link))));
+  return { decision, phone, remote };
+}
+
+// Only a signed v2 request opts into an unidentified remote response.
+function readRemoteDecision(link, receipt, account = "personal") {
+  const { decision, remote } = matchOnceReceipt(link, receipt, account);
+  check(remote);
+  return decision;
+}
+
+function verifyOnceReceipt(
+  link,
+  receipt,
+  phoneFingerprint,
+  account = "personal",
+) {
+  const { decision, phone } = matchOnceReceipt(link, receipt, account);
+  check(
+    typeof phoneFingerprint === "string" &&
+      /^(?:[a-f0-9]{4} ?){3}[a-f0-9]{4}$/i.test(phoneFingerprint) &&
+      phoneFingerprint.toUpperCase().replaceAll(" ", "") ===
+        fingerprint(phone).replaceAll(" ", ""),
+  );
+  return decision;
+}
+
 module.exports = {
   isProfileId,
   scope,
@@ -365,4 +467,9 @@ module.exports = {
   inspectVaultRequest,
   decideVaultRequest,
   verifyVaultReceipt,
+  createOnceRequest,
+  inspectOnceRequest,
+  decideOnceRequest,
+  readRemoteDecision,
+  verifyOnceReceipt,
 };

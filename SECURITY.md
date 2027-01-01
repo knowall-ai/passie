@@ -12,7 +12,13 @@ This is a pre-release research prototype. Reports against the latest main branch
 
 ## Phone consent
 
-A signed vault decision confirms a response from the paired phone. The request contains readable labels chosen by the agent. A label does not prove which Proton account or vault the requester controls. Passie does not issue, receive or revoke tokens in this flow. Its device-only history contains request metadata and manual reports. Verify all permissions, expiry and deletion in Proton. Keep personal information out of links and never send credentials through chat.
+A paired decision verifies the pinned phone key. One-off decisions use fresh signing keys and never create or change a pairing. A self-signature cannot identify its sender. Compare the request code over an independent trusted channel. For manual one-off returns, enter the phone fingerprint directly from the phone or over an independently authenticated channel. Comparing a fingerprint supplied alongside an untrusted receipt proves nothing.
+
+Automatic remote return is opt-in via `vault-request --remote`. The signed `passie:once/v2.` request fixes this transport choice. The waiting CLI subscribes to an opaque topic on ntfy.sh and the phone sends an encrypted signed decision. Separate topic and encryption keys derive from the signed request link. Anyone who sees that link can read the response or submit a decision first. Protect QR images, terminal output, links, local pending files, backups and chat history accordingly. The relay can observe addresses, topic, message size and traffic timing. Delivery can fail. Verify the original receipt and independent phone fingerprint manually before expiry, or cancel the outstanding request. No other request type enables remote return.
+
+The CLI checks the requested profile, exact signed scope and five-minute deadline, then consumes a result under a profile lock. An automatic response carries **no verified phone identity**. Never use a decision or process exit code to issue credentials, trigger the bridge or perform a privileged operation.
+
+The request contains readable labels chosen by the agent. A label does not prove which Proton account or vault the requester controls. Passie does not issue, receive or revoke tokens in this flow. Its device-only history contains request metadata and manual reports. Verify all permissions, expiry and deletion in Proton. Keep personal information out of links and never send credentials through chat.
 
 ## Previous experimental Proton Pass bridge
 

@@ -62,6 +62,38 @@ export function verifyVaultReceipt(
   phonePublicKey: string,
   account?: Account,
 ): VaultDecision;
+/** Unpaired. The desktop key is ephemeral and does not identify a trusted agent. */
+export type OnceRequest = VaultRequest & { desktop: string; remote: boolean };
+export function createOnceRequest(
+  randomBytes: RandomBytes,
+  scope: VaultScope,
+  account?: Account,
+  remote?: boolean,
+): string;
+export function inspectOnceRequest(
+  link: string,
+  account?: Account,
+): OnceRequest;
+/** Supply a fresh identity for each decision. Never use a paired phone key. */
+export function decideOnceRequest(
+  link: string,
+  phone: Identity,
+  decision: VaultDecision,
+  account?: Account,
+): string;
+/** Only v2 opts into this return. No sender identity is established. */
+export function readRemoteDecision(
+  link: string,
+  receipt: string,
+  account?: Account,
+): VaultDecision;
+/** Compare against the phone independently. Atomically consume the request once. */
+export function verifyOnceReceipt(
+  link: string,
+  receipt: string,
+  phoneFingerprint: string,
+  account?: Account,
+): VaultDecision;
 export function generateIdentity(randomBytes: RandomBytes): Identity;
 export function fingerprint(publicKey: string): string;
 export function pairingLink(desktop: Identity, account?: Account): string;
