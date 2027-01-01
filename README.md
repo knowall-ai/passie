@@ -20,6 +20,8 @@
 > [!WARNING]
 > **Experimental.** Passie verifies consent. Token creation, verification and revocation remain separate steps in Proton Pass. Released builds may still show the older demo.
 
+The separate [Android issuer experiment](native/proton/README.md) tests phone-side token creation and revocation with simulated Proton responses. It is excluded from standard builds.
+
 ## Experimental job access
 
 The [phone grant flow](docs/phone-grants.md) has a separate link and CLI command. The user supplies a short-lived token issued in Proton on their phone. The waiting job checks access in a temporary session. The existing decision flow below remains consent only. Use synthetic test inputs pending release review.

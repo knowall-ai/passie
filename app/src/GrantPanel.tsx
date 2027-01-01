@@ -10,17 +10,23 @@ import {
   type GrantRequest,
 } from "@passie/protocol";
 import { appendDecision, checkHistorySpace, reportAccess } from "./accessLog";
+import { ProtonPanel } from "./ProtonPanel";
+import { issue, proton, type Owner } from "./proton";
 import { profiles } from "./profiles";
 import { sendEnvelope } from "./returnDecision";
 import { Button, Heading, Row, s } from "./ui";
 
 const field = [s.card, s.bold];
 export function GrantPanel({
+  owner,
+  setOwner,
   account,
   link,
   request,
   close,
 }: {
+  owner?: Owner;
+  setOwner: (value?: Owner) => void;
   account: string;
   link: string;
   request: GrantRequest;
@@ -50,6 +56,7 @@ export function GrantPanel({
       setCode("");
     }
   }, [remaining]);
+  const connected = owner?.profile === account;
   const matches = matchesGrantCode(request, code);
   async function decide(approve: boolean) {
     if (
@@ -57,7 +64,7 @@ export function GrantPanel({
       done ||
       remaining <= 0 ||
       !matches ||
-      (approve && !validAgentToken(token))
+      (approve && (proton ? !connected : !validAgentToken(token)))
     )
       return;
     lock.current = true;
@@ -66,29 +73,37 @@ export function GrantPanel({
     setToken("");
     try {
       await checkHistorySpace(account, id);
-      const confirmed = await authenticateAsync({
-        promptMessage: approve
-          ? "Release token for " + request.vault
-          : "Reject vault request",
-        disableDeviceFallback: true,
-        fallbackLabel: "",
-        biometricsSecurityLevel: "strong",
-      });
-      if (!confirmed.success) {
-        if (
-          ["not_enrolled", "not_available", "passcode_not_set"].includes(
-            confirmed.error,
-          )
-        ) {
+      let encrypted: string | undefined;
+      if (approve && proton) {
+        if (!alive.current || !connected) throw Error();
+        encrypted = await issue(account, link, code);
+      } else {
+        const confirmed = await authenticateAsync({
+          promptMessage: approve
+            ? "Release token for " + request.vault
+            : "Reject vault request",
+          disableDeviceFallback: true,
+          fallbackLabel: "",
+          biometricsSecurityLevel: "strong",
+        });
+        if (!confirmed.success) {
+          if (
+            ["not_enrolled", "not_available", "passcode_not_set"].includes(
+              confirmed.error,
+            )
+          ) {
+            setNotice(
+              "Strong biometrics are unavailable. Check device enrolment. No reply sent.",
+            );
+            return;
+          }
           setNotice(
-            "Strong biometrics are unavailable. Check device enrolment. No reply sent.",
+            approve
+              ? "Biometric check cancelled. Nothing sent. Paste the token again to approve."
+              : "Biometric check cancelled. Nothing sent.",
           );
           return;
         }
-        setNotice(
-          "Biometric check cancelled. Nothing sent. Paste the token again to approve.",
-        );
-        return;
       }
       const checked = inspectGrant(link, account);
       if (
@@ -99,9 +114,11 @@ export function GrantPanel({
         (await profiles()).active !== account
       )
         throw Error();
-      const body = sealGrant(link, account, code, approve ? token : null, (n) =>
-        getRandomValues(new Uint8Array(n)),
-      );
+      const body =
+        encrypted ??
+        sealGrant(link, account, code, approve ? token : null, (n) =>
+          getRandomValues(new Uint8Array(n)),
+        );
       await appendDecision(
         account,
         {
@@ -201,7 +218,45 @@ export function GrantPanel({
               setToken("");
             }}
           />
-          {matches && (
+          {matches &&
+            proton &&
+            (connected ? (
+              <>
+                <Row title="Proton account" value={owner.email} />
+                <Text style={s.small}>
+                  Confirm on this phone to create a one-hour token. The job can
+                  copy all items in this vault. Passie sends an encrypted reply
+                  via ntfy.sh. Revoke the agent after use.
+                </Text>
+                <Button
+                  title="Approve with Proton"
+                  variant="primary"
+                  disabled={busy}
+                  onPress={() => void decide(true)}
+                />
+              </>
+            ) : (
+              <ProtonPanel
+                profile={account}
+                setOwner={setOwner}
+                busy={busy}
+                run={async (task, reason) => {
+                  if (lock.current || done || remaining <= 0) return;
+                  lock.current = true;
+                  setBusy(true);
+                  setNotice("");
+                  try {
+                    await task();
+                  } catch {
+                    setNotice(reason);
+                  } finally {
+                    lock.current = false;
+                    setBusy(false);
+                  }
+                }}
+              />
+            ))}
+          {matches && !proton && (
             <>
               <Text style={s.body}>
                 In Proton Pass, check your account. Under Settings → Access

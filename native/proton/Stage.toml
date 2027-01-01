@@ -1,0 +1,8 @@
+[dependencies.crypto_box]
+version = "=0.9.1"
+[dependencies.ed25519-dalek]
+version = "=2.2.0"
+[dependencies.sha2]
+version = "=0.10.9"
+[dependencies.x25519-dalek]
+version = "=2.0.1"
