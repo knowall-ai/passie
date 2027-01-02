@@ -3,7 +3,13 @@ const { createHmac, hkdfSync, randomBytes } = require("node:crypto");
 const { validAgentToken } = require("@passie/protocol");
 const { pollItems } = require("./poll-items");
 
-function requestItems({ profile, count, purpose, terms, token, expiresAt }) {
+const { itemOptions } = require("./item-options");
+
+function requestItems(options) {
+  const { profile, count, purpose, terms, token, expiresAt } = itemOptions(
+    options,
+    ["profile", "count", "purpose", "terms", "token", "expiresAt"],
+  );
   const now = Math.floor(Date.now() / 1000);
   const deadline = Math.min(now + 240, expiresAt);
   function encode(text, limit) {
@@ -61,11 +67,18 @@ function requestItems({ profile, count, purpose, terms, token, expiresAt }) {
   }
 }
 
+function decimal(value) {
+  if (typeof value !== "string" || !/^[0-9]+$/.test(value)) throw Error();
+  const number = Number(value);
+  if (!Number.isSafeInteger(number)) throw Error();
+  return number;
+}
+
 async function main() {
   const [profile, n, purpose, ...terms] = process.argv.slice(2);
   const token = process.env.PROTON_PASS_PERSONAL_ACCESS_TOKEN;
-  const expiresAt = Number(process.env.PASSIE_AGENT_EXPIRES_AT);
-  const count = Number(n);
+  const expiresAt = decimal(process.env.PASSIE_AGENT_EXPIRES_AT);
+  const count = decimal(n);
   const { link, deadline } = requestItems({
     profile,
     count,
@@ -110,4 +123,4 @@ if (require.main === module)
     );
     process.exitCode = 1;
   });
-module.exports = { requestItems };
+module.exports = { decimal, requestItems };

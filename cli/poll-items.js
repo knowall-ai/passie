@@ -10,6 +10,7 @@ const { isAbsolute, join } = require("node:path");
 const { setTimeout: sleep } = require("node:timers/promises");
 const { promisify } = require("node:util");
 const { validAgentToken } = require("@passie/protocol");
+const { itemOptions } = require("./item-options");
 const exec = promisify(execFile);
 
 async function proton(cli, args, env, signal) {
@@ -69,10 +70,16 @@ async function display(show, signal) {
 // the CLI reports an empty session. Returns share IDs in memory, never contents.
 // An observed grant is not a signed decision or authorisation to execute code.
 async function pollItems(
-  { token, cli, expiresAt, deadline, expectedCount, show, signal },
+  options,
   { invoke = proton, wait = sleep, now = Date.now } = {},
 ) {
   try {
+    const { token, cli, expiresAt, deadline, expectedCount, show, signal } =
+      itemOptions(
+        options,
+        ["token", "cli", "expiresAt", "deadline", "expectedCount", "show"],
+        ["signal"],
+      );
     const start = now();
     const remaining = deadline * 1000 - start;
     if (

@@ -138,6 +138,7 @@ test("refuses invalid trusted configuration before calling any provider", async 
     { expiresAt: 4601 },
     { expiresAt: null },
     { show: null },
+    { expectedCont: 2 },
     { expectedCount: 26 },
     { expectedCount: 0 },
     { expectedCount: 1.5 },

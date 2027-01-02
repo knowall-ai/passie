@@ -11,6 +11,8 @@ use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
 
 #[derive(Default)]
 struct Screen {
+    cancel: bool,
+    deny_reservation: bool,
     confirmed: AtomicBool,
     reserved: AtomicBool,
     cleared: AtomicBool,
@@ -37,13 +39,15 @@ impl PhonePlatform for Screen {
     }
     fn confirm(&self, _: String) -> bool {
         self.confirmed.store(true, SeqCst);
-        true
+        !self.cancel
     }
-    fn reserve(&self, _: String, _: i64) -> bool {
+    fn reserve(&self, topic: String, _: i64) -> bool {
+        assert_eq!(topic, format!("items-{}", handle("agent")));
         self.reserved.store(true, SeqCst);
-        true
+        !self.deny_reservation
     }
-    fn removed(&self, _: String) {
+    fn removed(&self, topic: String) {
+        assert_eq!(topic, format!("items-{}", handle("agent")));
         self.cleared.store(true, SeqCst);
     }
 }
@@ -63,8 +67,32 @@ async fn stable_agent_receives_exact_items_without_deletion(server: muon_test::S
     cycle(server, Scenario::Stable).await
 }
 
-#[derive(PartialEq, Eq)]
+#[muon_test::test]
+async fn cancelling_confirmation_leaves_agent_untouched(server: muon_test::Server) {
+    cycle(server, Scenario::Cancelled).await
+}
+
+#[muon_test::test]
+async fn duplicate_reservation_leaves_agent_untouched(server: muon_test::Server) {
+    cycle(server, Scenario::Duplicate).await
+}
+
+#[muon_test::test]
+async fn failed_second_grant_deletes_agent(server: muon_test::Server) {
+    cycle(server, Scenario::Partial).await
+}
+
+#[muon_test::test]
+async fn failed_rollback_keeps_recovery_pending(server: muon_test::Server) {
+    cycle(server, Scenario::Uncertain).await
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
 enum Scenario {
+    Cancelled,
+    Duplicate,
+    Partial,
+    Uncertain,
     Renamed,
     Renewed,
     Stable,
@@ -159,10 +187,25 @@ async fn cycle(server: muon_test::Server, scenario: Scenario) {
         ],"LastToken":null}))
     });
     let first = api.handler_with_method(Method::POST, ACCESS, |_| success_code());
-    let second = api.handler_with_method(Method::POST, ACCESS, |_| success_code());
-    let deleted =
-        api.handler_with_method(Method::DELETE, format!("{PAT}/agent"), |_| success_code());
-    let screen = Screen::default();
+    let second = api.handler_with_method(Method::POST, ACCESS, move |_| {
+        if matches!(scenario, Scenario::Partial | Scenario::Uncertain) {
+            response_from_status_and_payload(422, json!({"Code":2001,"Error":"Grant failed"}))
+        } else {
+            success_code()
+        }
+    });
+    let deleted = api.handler_with_method(Method::DELETE, format!("{PAT}/agent"), move |_| {
+        if scenario == Scenario::Uncertain {
+            response_from_status_and_payload(422, json!({"Code":2001,"Error":"Deletion failed"}))
+        } else {
+            success_code()
+        }
+    });
+    let screen = Screen {
+        cancel: scenario == Scenario::Cancelled,
+        deny_reservation: scenario == Scenario::Duplicate,
+        ..Default::default()
+    };
     let result = grant(&owner, link, "studio", "owner@example.invalid", &screen).await;
     if scenario == Scenario::Stable {
         result.unwrap();
@@ -170,15 +213,27 @@ async fn cycle(server: muon_test::Server, scenario: Scenario) {
         assert!(result.is_err());
     }
     assert!(screen.confirmed.load(SeqCst));
-    assert_hit!(snapshots[1]);
-    if scenario == Scenario::Renamed {
-        assert!(!screen.reserved.load(SeqCst));
+    if scenario != Scenario::Cancelled {
+        assert_hit!(snapshots[1]);
+    }
+    if matches!(
+        scenario,
+        Scenario::Renamed | Scenario::Cancelled | Scenario::Duplicate
+    ) {
+        assert_eq!(
+            screen.reserved.load(SeqCst),
+            scenario == Scenario::Duplicate
+        );
+        assert!(!screen.cleared.load(SeqCst));
         assert_not_hit!(first);
         assert_not_hit!(deleted);
     } else {
         assert_hit!(first);
         assert_hit!(second);
-        assert_hit!(inventories[4]);
+        assert!(screen.reserved.load(SeqCst));
+        if !matches!(scenario, Scenario::Partial | Scenario::Uncertain) {
+            assert_hit!(inventories[4]);
+        }
         if scenario == Scenario::Stable {
             assert_hit!(readback);
             assert_not_hit!(deleted);
@@ -186,6 +241,6 @@ async fn cycle(server: muon_test::Server, scenario: Scenario) {
             assert_not_hit!(readback);
             assert_hit!(deleted);
         }
-        assert!(screen.cleared.load(SeqCst));
+        assert_eq!(screen.cleared.load(SeqCst), scenario != Scenario::Uncertain);
     }
 }
