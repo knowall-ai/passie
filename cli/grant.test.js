@@ -328,15 +328,21 @@ ${body}
     { silent: true, env: {}, execArgv: [] },
   );
   const exit = require("node:events").once(child, "exit");
+  const timeout = setTimeout(() => child.kill("SIGKILL"), 10000);
+  t.after(() => {
+    clearTimeout(timeout);
+    if (child.exitCode === null && child.signalCode === null)
+      child.kill("SIGKILL");
+  });
   child.send(fixture);
   try {
     for (let i = 0; i < 120 && actions().at(-1) !== "job"; i++)
       await new Promise((r) => setTimeout(r, 25));
     assert.equal(actions().at(-1), "job");
   } finally {
-    child.disconnect();
+    if (child.connected) child.disconnect();
+    assert.equal((await exit)[0], 1);
   }
-  assert.equal((await exit)[0], 1);
   assert.equal(actions().at(-1), "logout");
   assert(cleaned());
 });
