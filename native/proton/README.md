@@ -17,7 +17,7 @@ This separate lab build tests whether a phone can issue a real, limited agent cr
 
 The separate [login selection flow](../../docs/phone-search.md) uses an existing, dedicated agent with no initial access. It has no reply relay. The native client checks the agent key and expiry, lets the owner choose which vaults to search, and confirms the selected logins with biometrics. After confirmation it checks the vault names and IDs again, refreshes the matching logins and verifies that access is still empty. It checks the agent identity and expiry again after granting, alongside the full access list.
 
-An interrupted item grant may leave partial access. The journal records the agent handle before the first grant. Successful attempts retain a non-pending handle until expiry to prevent reuse. When rollback cannot confirm deletion, the record stays pending for recovery. An observer seeing new shares cannot confirm that recovery has completed.
+An interrupted item grant may leave partial access. The journal records the agent handle before the first grant. Successful attempts retain a non-pending handle until expiry to prevent reuse. When rollback cannot confirm deletion, the record stays pending for recovery. A transient failure while checking the final inventory can trigger deletion of the dedicated agent. Expiry and access checks are separate snapshots. A later renewal or grant can change the effective permissions. An observer seeing new shares cannot confirm that recovery has completed.
 
 ## Boundaries and recovery
 

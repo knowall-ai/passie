@@ -486,3 +486,7 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "item_cycle.rs"]
+mod item_cycle;
