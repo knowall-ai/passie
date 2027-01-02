@@ -246,6 +246,34 @@ fn exact<'a>(
     Ok(())
 }
 
+async fn vault_choices<C: PassClientContext>(
+    owner: &PassClient<C>,
+    selected: &[(String, ShareId)],
+) -> Result<Vec<(String, ShareId)>> {
+    let vaults = owner
+        .list_vaults()
+        .await?
+        .into_iter()
+        .filter(|v| displayable(&v.content.name) && valid_id(v.share_id.value()))
+        .map(|v| (v.content.name, v.share_id))
+        .collect();
+    check_vaults(vaults, selected)
+}
+
+fn check_vaults(
+    mut vaults: Vec<(String, ShareId)>,
+    selected: &[(String, ShareId)],
+) -> Result<Vec<(String, ShareId)>> {
+    vaults.sort_by(|a, b| a.0.cmp(&b.0));
+    ensure!(
+        !vaults.is_empty() && vaults.len() <= 500 && !vaults.windows(2).any(|w| w[0].0 == w[1].0)
+    );
+    let mut seen = HashSet::new();
+    ensure!(vaults.iter().all(|(_, id)| seen.insert(id.value())));
+    ensure!(selected.iter().all(|choice| vaults.contains(choice)));
+    Ok(vaults)
+}
+
 pub(super) async fn grant<C: PassClientContext>(
     owner: &PassClient<C>,
     link: &str,
@@ -257,17 +285,7 @@ pub(super) async fn grant<C: PassClientContext>(
     let job = Job::parse(link, profile, now())?;
     owner.clear_cache().await;
     let agent = identify(owner, &job).await?;
-    let mut vaults: Vec<_> = owner
-        .list_vaults()
-        .await?
-        .into_iter()
-        .filter(|v| displayable(&v.content.name) && valid_id(v.share_id.value()))
-        .map(|v| (v.content.name, v.share_id))
-        .collect();
-    vaults.sort_by(|a, b| a.0.cmp(&b.0));
-    ensure!(
-        !vaults.is_empty() && vaults.len() <= 500 && !vaults.windows(2).any(|w| w[0].0 == w[1].0)
-    );
+    let vaults = vault_choices(owner, &[]).await?;
     job.live()?;
     let selected = choose(
         &vaults,
@@ -297,10 +315,13 @@ pub(super) async fn grant<C: PassClientContext>(
     ensure!(host.confirm(format!("Grant {} full logins to {} until {until}?\n{email}\n{}\nIncludes passwords. Failure may delete this agent.",job.count,agent.1,job.purpose)));
     job.live()?;
     owner.clear_cache().await;
+    // search() uses the vault labels supplied by the picker. Refresh the
+    // name/ID mapping as well as the selected items after biometric consent.
+    vault_choices(owner, &selected).await?;
     let fresh = search(owner, &job, &selected).await?;
     ensure!(chosen.iter().all(|c| fresh.contains(c)));
     ensure!(identify(owner, &job).await? == agent);
-    let id = agent.0;
+    let id = agent.0.clone();
     // This stable agent handle is also the recovery key. Reserve before mutation.
     let topic = format!("items-{}", handle(id.value()));
     ensure!(host.reserve(topic.clone(), job.expiry));
@@ -316,6 +337,11 @@ pub(super) async fn grant<C: PassClientContext>(
                 )
                 .await?;
         }
+        // A token can change or be renewed during a sequence of grants.
+        // Item-level access alone cannot establish the approved expiry.
+        job.live()?;
+        owner.clear_cache().await;
+        ensure!(authenticate(owner.list_personal_access_tokens().await?, &job)? == agent);
         let access = owner.fetch_personal_access_token_access(&id).await?;
         job.live()?;
         exact(
@@ -381,6 +407,22 @@ mod tests {
         assert!(Job::parse(link, "personal", now()).is_err());
         assert!(Job::parse(link, "studio", job.deadline).is_err());
         assert!(Job::parse(&link.replace(".2.", ".26."), "studio", now()).is_err());
+    }
+    #[test]
+    fn reject_renamed_replaced_missing_or_ambiguous_vaults() {
+        let selected = [("Studio".to_owned(), ShareId::new("v".into()))];
+        let renamed = ("Other".to_owned(), ShareId::new("v".into()));
+        let replaced = ("Studio".to_owned(), ShareId::new("w".into()));
+        assert!(check_vaults(selected.to_vec(), &selected).is_ok());
+        for changed in [
+            vec![renamed.clone()],
+            vec![replaced.clone()],
+            vec![selected[0].clone(), renamed],
+            vec![selected[0].clone(), replaced],
+            vec![],
+        ] {
+            assert!(check_vaults(changed, &selected).is_err());
+        }
     }
     #[test]
     fn require_every_selected_item_and_nothing_more() {
