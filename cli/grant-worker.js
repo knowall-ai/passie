@@ -14,6 +14,9 @@ const cancel = () => controller.abort();
 for (const name of ["SIGINT", "SIGTERM", "SIGHUP", "SIGQUIT", "disconnect"])
   process.on(name, cancel);
 process.once("message", async (job) => {
+  process.on("message", (message) => {
+    if (message === "cancel") cancel();
+  });
   try {
     await runGrant({ ...job, report, signal: controller.signal });
     if (!controller.signal.aborted && process.connected) {

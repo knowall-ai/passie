@@ -48,6 +48,7 @@ test("posts only ciphertext to the fixed endpoint, with caching and push disable
   );
   expect(await returnDecision(link, receipt)).toBe(true);
   const [url, opts] = network.mock.calls[0]!;
+  expect(returnTopic(link)).toMatch(/^[A-Za-z0-9_-]{43}$/);
   expect(url).toBe("https://ntfy.sh/" + returnTopic(link));
   expect(opts).toMatchObject({
     method: "POST",

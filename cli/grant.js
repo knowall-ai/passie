@@ -21,6 +21,7 @@ async function proton(args, env, signal) {
     env,
     signal,
     timeout: 15000,
+    killSignal: "SIGKILL",
     maxBuffer: 1024 * 1024,
     windowsHide: true,
   });
@@ -243,7 +244,8 @@ async function supervise(job) {
         execArgv: [],
       });
       const cancel = () => {
-        if (worker.connected) worker.disconnect();
+        // Keep IPC open until the worker reports its group exit.
+        if (worker.connected) worker.send("cancel", () => {});
       };
       for (const sig of signals) process.on(sig, cancel);
       worker.on("message", (message) => {
