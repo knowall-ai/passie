@@ -1,4 +1,4 @@
-// Offline demo and signed decisions only. This protocol never issues credentials.
+// Separate formats for demo, consent and one-job token delivery. No token issuance.
 // Each signed message has a distinct prefix and a fixed number of ASCII fields.
 const nacl = require("tweetnacl");
 const base64 = require("base64-js");
@@ -449,7 +449,95 @@ function verifyOnceReceipt(
   return decision;
 }
 
+// A separate request version for releasing one already-issued agent credential.
+// The signed request is public. Never use link-derived keys for this channel.
+const grantPrefix = "passie:grant/v1.";
+function createGrant(randomBytes, scope, account = "personal") {
+  check(scope.durationMinutes === 60);
+  const sender = generateIdentity(randomBytes);
+  const receiver = nacl.box.keyPair.fromSecretKey(randomBytes(32));
+  // Bind the 128-bit terminal challenge to this one-time requester. A
+  // forwarded public link cannot supply the challenge or change the key.
+  const challenge = encode(randomBytes(16));
+  const scoped = vaultFields(randomBytes, scope);
+  scoped[0] = grantId(challenge, sender.publicKey);
+  const message = grantPrefix + [
+    profile(account), sender.publicKey, encode(receiver.publicKey),
+    ...scoped,
+  ].join(".");
+  return { link: signedLink(message, sender), secret: receiver.secretKey, challenge };
+}
+
+function inspectGrant(link, account) {
+  const [claimed, sender, key, ...rest] = fields(link, grantPrefix, 11);
+  check(claimed === profile(account));
+  const request = inspectVaultFields(link, sender, account, rest);
+  check(request.durationMinutes === 60);
+  decode(key, 32);
+  return { ...request, sender, key, topic: encode(nacl.hash(ascii(link)).slice(0, 32)) };
+}
+
+function grantId(challenge, sender) {
+  return encode(nacl.hash(ascii("passie:grant/code." + sender + "." + challenge)).slice(0, 16));
+}
+
+function matchesGrantCode(request, challenge) {
+  return typeof challenge === "string" && /^[A-Za-z0-9_-]{22}$/.test(challenge) &&
+    grantId(challenge, request.sender) === request.id;
+}
+
+function validAgentToken(token) {
+  return typeof token === "string" && token.length <= 1800 && /^pst_[A-Za-z0-9+_=\/-]{10,}::[A-Za-z0-9+_=\/-]{10,}$/.test(token);
+}
+
+// Only encrypt to a request whose private code the operator entered
+// independently. The phone's ephemeral sender key is not an identity.
+function sealGrant(link, account, code, token, randomBytes) {
+  const request = inspectGrant(link, account);
+  check(matchesGrantCode(request, code) && (token === null || validAgentToken(token)));
+  const sender = nacl.box.keyPair.fromSecretKey(randomBytes(32));
+  const nonce = randomBytes(nacl.box.nonceLength);
+  const plain = ascii(request.topic + "." + code + "." + (token ?? ""));
+  try {
+    const receiver = decode(request.key, 32);
+    check(nacl.scalarMult(sender.secretKey, receiver).some(byte => byte !== 0));
+    const boxed = nacl.box(plain, nonce, receiver, sender.secretKey);
+    return [sender.publicKey, nonce, boxed].map(encode).join(".");
+  } finally {
+    sender.secretKey.fill(0);
+    plain.fill(0);
+  }
+}
+
+// The waiting process owns the only private key. Consume it after one result,
+// even on denial, and discard it on timeout. Still verify access with Proton.
+function openGrant(pending, account, response) {
+  const { topic, key } = inspectGrant(pending.link, account);
+  check(typeof response === "string" && response.length <= 3000);
+  check(encode(nacl.box.keyPair.fromSecretKey(pending.secret).publicKey) === key);
+  const fields = response.split(".");
+  check(fields.length === 3);
+  const [sender, nonce, body] = fields;
+  const plain = nacl.box.open(
+    decode(body, Math.floor(body.length * 3 / 4)),
+    decode(nonce, nacl.box.nonceLength), decode(sender, 32), pending.secret,
+  );
+  check(plain);
+  try {
+    const text = String.fromCharCode(...plain);
+    check(text.startsWith(topic + "."));
+    const payload = text.slice(topic.length + 1);
+    const token = payload.slice(23);
+    check(payload.startsWith(pending.challenge + ".") && (!token || validAgentToken(token)));
+    pending.secret.fill(0);
+    return token || null;
+  } finally {
+    plain.fill(0);
+  }
+}
+
 module.exports = {
+  createGrant, inspectGrant, matchesGrantCode, validAgentToken, sealGrant, openGrant,
   isProfileId,
   scope,
   lifetime,

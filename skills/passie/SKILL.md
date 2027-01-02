@@ -3,6 +3,8 @@ name: passie
 description: Request a signed vault decision or demonstrate the encrypted demo reply for a Codex user. Use when the user requests a Passie QR code, a Passie deep link, or a walkthrough of the approval handshake. This preview cannot grant real access.
 ---
 
+The experimental `cli/grant.js` flow requires a separate private user terminal. Never run it in a recorded agent console or forward the private challenge. Use synthetic fixtures until release review. See the [trust and test guide](../../docs/phone-grants.md).
+
 For a vault decision, use a trusted checkout and the same local profile selected in Passie. No pairing is required. From `cli/`, run `node index.js vault-request --profile <id>`. The default uses a pinned phone when available and otherwise creates a one-off offline request. Add `--once` for an explicit one-off without changing an existing pairing. A one-off agent is unverified.
 
 Only when the user chooses automatic remote return, use `node index.js vault-request --remote --profile <id>`. Explain that ntfy.sh handles the encrypted return and sees traffic metadata. Anyone with the link can read and answer the request. Keep the requesting process alive while showing its QR and link. Report the actual CLI result as an unidentified response. Never treat it as proof of the user's identity.

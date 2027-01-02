@@ -129,3 +129,12 @@ test("a full history never evicts a one-off duplicate guard until its deadline",
     true,
   );
 });
+
+test("an uncertain token transfer is protected from replay and can be reported revoked",async()=>{
+  await appendDecision("personal",request,Date.now()+60000,true);
+  const [item]=await readAccessLog("personal");
+  expect(accessStatus(item!)).toBe("Delivery unconfirmed");
+  await expect(appendDecision("personal",{...request,approved:false},Date.now()+60000,true)).rejects.toThrow();
+  await reportAccess("personal",request.id,"revoke");
+  expect(accessStatus((await readAccessLog("personal"))[0]!)).toBe("Reported revoked");
+});

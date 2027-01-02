@@ -2,6 +2,10 @@
 
 Select **Scan QR code** or **Paste Passie link** to review a request. You can also open a `passie:` link on the phone. One-off decisions work without pairing or a desktop bridge.
 
+## Experimental job access
+
+The [phone grant flow](../docs/phone-grants.md) has a separate link and CLI command. The user supplies a short-lived token issued in Proton on their phone. The waiting job checks access in a temporary session. The existing decision flow below remains consent only. Use synthetic test inputs pending release review.
+
 ## Switch Passie accounts
 
 Tap **Switch account** beside the current avatar on the home screen. The active account is marked with a check. Select another account to switch. Each account is a local Passie profile. Switching leaves your Proton sign-in and existing grants unchanged. Finish or decline any pending approval before switching.
@@ -25,7 +29,7 @@ To remove a profile, first revoke any live access, disconnect any previous bridg
 - **Offline** (`passie:once/v1.`) keeps delivery manual. Copy only the signed receipt back to your agent. Confirm the one-time phone fingerprint over a separate trusted channel. Each decision uses a fresh phone key which the app never saves.
 - **Paired** (`passie:vault/`) uses a previously trusted device. Return the signed receipt to the original agent. This path stays offline and requires the pinned signing key.
 
-Passie does not log in to Proton or deliver tokens. The app records up to 24 local decisions per profile. Grant and deletion reports are manual. Scheduled expiry uses the time of your report and the requested duration. Check actual permissions and expiry in [Proton](https://proton.me/support/pass-access-tokens). Never paste a token into chat. An optional **Previous connection** entry is for profiles paired with the earlier experimental bridge. Verify revocation in Proton before disconnecting it.
+The decision flow does not log in to Proton or deliver tokens. The app records up to 24 local decisions per profile. Grant and deletion reports are manual. Scheduled expiry uses the time of your report and the requested duration. Check actual permissions and expiry in [Proton](https://proton.me/support/pass-access-tokens). Never paste a token into chat. An optional **Previous connection** entry is for profiles paired with the earlier experimental bridge. Verify revocation in Proton before disconnecting it.
 
 ## Run locally
 

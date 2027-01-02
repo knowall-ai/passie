@@ -31,6 +31,8 @@ import { returnDecision } from "../returnDecision";
 import { HistoryFull } from "../accessLog";
 import { AccessHistory } from "../AccessHistory";
 import { connectedOrigin } from "../bridge";
+import { GrantPanel } from "../GrantPanel";
+import { inspectGrant, type GrantRequest } from "@passie/protocol";
 import { LivePanel } from "../LivePanel";
 import { Button, Code, Header, Heading, Icon, lime, Row, s } from "../ui";
 
@@ -38,8 +40,12 @@ const build =
   Constants.platform?.android?.versionCode ??
   Constants.platform?.ios?.buildNumber;
 
+const grantUnavailable =
+  "Token transfer is unavailable in release builds. Ask for a receipt-only approval request.";
+
 type Screen =
   | { kind: "home" | "profiles" | "live" | "scan" | "forget" }
+  | { kind: "grant"; link: string; request: GrantRequest }
   | { kind: "review"; item: Review }
   | {
       kind: "receipt";
@@ -106,6 +112,18 @@ export default function Passie() {
     void run(async () => {
       const link = (await input).trim();
       try {
+        if (link.startsWith("passie:grant/")) {
+          if (!__DEV__) {
+            show({ kind: "home" }, grantUnavailable);
+            return;
+          }
+          show({
+            kind: "grant",
+            link,
+            request: inspectGrant(link, active.account),
+          });
+          return;
+        }
         const item = await review(link, active.account);
         show({ kind: "review", item });
       } catch {
@@ -121,6 +139,7 @@ export default function Passie() {
 
   function isApprovalLink(url: string) {
     return (
+      url.startsWith("passie:grant/") ||
       url.startsWith("passie:once/") ||
       url.startsWith("passie:vault/") ||
       url.startsWith("passie:pair/") ||
@@ -185,6 +204,18 @@ export default function Passie() {
             setProfile(await openProfile());
             close();
           }}
+        />
+      );
+    if (screen.kind === "grant" && !__DEV__)
+      return <Text accessibilityRole="alert">{grantUnavailable}</Text>;
+    if (screen.kind === "grant")
+      return (
+        <GrantPanel
+          key={screen.request.id}
+          account={account}
+          link={screen.link}
+          request={screen.request}
+          close={close}
         />
       );
     if (screen.kind === "live") return <LivePanel id={account} close={close} />;

@@ -7,12 +7,18 @@ import {
   generateIdentity,
   parsePairing,
   createOnceRequest,
+  createGrant,
+  inspectGrant,
+  openGrant,
   inspectOnceRequest,
   readRemoteDecision,
 } from "@passie/protocol";
-import { returnDecision } from "../src/returnDecision";
+import { returnDecision, sendEnvelope } from "../src/returnDecision";
 import { setStringAsync } from "expo-clipboard";
-jest.mock("../src/returnDecision", () => ({ returnDecision: jest.fn() }));
+jest.mock("../src/returnDecision", () => ({
+  returnDecision: jest.fn(),
+  sendEnvelope: jest.fn(),
+}));
 import { authenticateAsync } from "expo-local-authentication";
 import { LivePanel } from "../src/LivePanel";
 import Passie from "../src/app";
@@ -558,4 +564,110 @@ test("a warm link cannot switch an active review or send a reply on close", asyn
   expect(await screen.findByText("Review access")).toBeTruthy();
   expect(returnDecision).not.toHaveBeenCalled();
   expect(authenticateAsync).not.toHaveBeenCalled();
+});
+
+test("release builds refuse manual grants from links and scans but still review receipts", async () => {
+  jest.replaceProperty(
+    globalThis as typeof globalThis & { __DEV__: boolean },
+    "__DEV__",
+    false,
+  );
+  mockGranted = true;
+  const grant = createGrant(randomBytes, oneOffScope);
+  const receipt = createOnceRequest(randomBytes, oneOffScope);
+  jest.mocked(Linking.getInitialURL).mockResolvedValue(grant.link);
+  await render(<Passie />);
+  const blocked = /Token transfer is unavailable in release builds/;
+  expect(await screen.findByText(blocked)).toBeTruthy();
+  await press("Scan QR code");
+  await fireEvent(await screen.findByTestId("camera"), "barcodeScanned", {
+    data: grant.link,
+  });
+  expect(await screen.findByText(blocked)).toBeTruthy();
+  expect(screen.queryByLabelText("Terminal code")).toBeNull();
+  expect(screen.queryByLabelText("One-hour agent token")).toBeNull();
+  await press("Scan QR code");
+  await fireEvent(await screen.findByTestId("camera"), "barcodeScanned", {
+    data: receipt,
+  });
+  expect(await screen.findByText("One-off request")).toBeTruthy();
+  expect(authenticateAsync).not.toHaveBeenCalled();
+  expect(sendEnvelope).not.toHaveBeenCalled();
+  expect(returnDecision).not.toHaveBeenCalled();
+});
+
+test("QR grant checks the terminal and biometrics and releases only an encrypted response once", async () => {
+  mockGranted = true;
+  const p = createGrant(randomBytes, oneOffScope);
+  const r = inspectGrant(p.link, "personal");
+  const synthetic =
+    "pst_" +
+    randomBytes(24).toString("hex") +
+    "::" +
+    randomBytes(24).toString("hex");
+  jest
+    .mocked(authenticateAsync)
+    .mockResolvedValueOnce({ success: false, error: "user_cancel" })
+    .mockResolvedValueOnce({ success: true });
+  jest.mocked(sendEnvelope).mockResolvedValue(true);
+  await render(<Passie />);
+  await press("Scan QR code");
+  await fireEvent(await screen.findByTestId("camera"), "barcodeScanned", {
+    data: p.link,
+  });
+  const input = await screen.findByLabelText("Terminal code");
+  await fireEvent.changeText(input, "0000");
+  expect(screen.queryByLabelText("One-hour agent token")).toBeNull();
+  await fireEvent.changeText(input, p.challenge);
+  const field = await screen.findByLabelText("One-hour agent token");
+  expect(field.props.secureTextEntry).toBe(true);
+  await fireEvent.changeText(field, synthetic);
+  await press("Approve and send token");
+  expect(await screen.findByText(/Biometric check cancelled/)).toBeTruthy();
+  expect(sendEnvelope).not.toHaveBeenCalled();
+  expect(screen.getByLabelText("One-hour agent token").props.value).toBe("");
+  await fireEvent.changeText(
+    screen.getByLabelText("One-hour agent token"),
+    synthetic,
+  );
+  await press("Approve and send token");
+  expect(await screen.findByText(/Encrypted token sent/)).toBeTruthy();
+  const [topic, body] = jest.mocked(sendEnvelope).mock.calls[0]!;
+  expect(topic).toEqual(r.topic);
+  expect(body).not.toContain(synthetic);
+  expect(openGrant(p, "personal", body)).toEqual(synthetic);
+  expect(JSON.stringify([...mockStorage.values()])).not.toContain(synthetic);
+  expect(setStringAsync).not.toHaveBeenCalled();
+  expect(returnDecision).not.toHaveBeenCalled();
+  await press("Done");
+  await press("Scan QR code");
+  await fireEvent(await screen.findByTestId("camera"), "barcodeScanned", {
+    data: p.link,
+  });
+  await fireEvent.changeText(
+    await screen.findByLabelText("Terminal code"),
+    p.challenge,
+  );
+  await press("Reject");
+  expect(
+    await screen.findByText(/Could not complete the request/),
+  ).toBeTruthy();
+  expect(sendEnvelope).toHaveBeenCalledTimes(1);
+});
+test("a rejected grant link sends no token and does not use the old decision path", async () => {
+  const p = createGrant(randomBytes, oneOffScope);
+  jest.mocked(Linking.getInitialURL).mockResolvedValue(p.link);
+  jest.mocked(authenticateAsync).mockResolvedValue({ success: true });
+  jest.mocked(sendEnvelope).mockResolvedValue(true);
+  await render(<Passie />);
+  const code = await screen.findByLabelText("Terminal code");
+  await press("Reject");
+  expect(sendEnvelope).not.toHaveBeenCalled();
+  await fireEvent.changeText(code, p.challenge);
+  await press("Reject");
+  expect(await screen.findByText(/Rejection sent/)).toBeTruthy();
+  expect(
+    openGrant(p, "personal", jest.mocked(sendEnvelope).mock.calls[0]![1]),
+  ).toBeNull();
+  expect(returnDecision).not.toHaveBeenCalled();
 });

@@ -10,6 +10,10 @@ If a real credential has been exposed, revoke it at its issuer immediately. End 
 
 This is a pre-release research prototype. Reports against the latest main branch are welcome. There are no supported production releases. Do not use Passie to transport real passwords, signing keys, recovery material or access tokens.
 
+## Experimental job access
+
+The [phone grant flow](docs/phone-grants.md) is available only in development builds. Release builds reject its QR codes and links before showing a terminal code or token field. The user supplies a short-lived token issued in Proton on their phone. The waiting job checks access in a temporary session. The existing decision flow below remains consent only. Use synthetic test inputs pending release review.
+
 ## Phone consent
 
 A paired decision verifies the pinned phone key. One-off decisions use fresh signing keys and never create or change a pairing. A self-signature cannot identify its sender. Compare the request code over an independent trusted channel. For manual one-off returns, enter the phone fingerprint directly from the phone or over an independently authenticated channel. Comparing a fingerprint supplied alongside an untrusted receipt proves nothing.
