@@ -19,6 +19,10 @@ The separate [login selection flow](../../docs/phone-search.md) uses an existing
 
 An interrupted item grant may leave partial access. The journal records the agent handle before the first grant. Successful attempts retain a non-pending handle until expiry to prevent reuse. When rollback cannot confirm deletion, the record stays pending for recovery. A transient failure while checking the final inventory can trigger deletion of the dedicated agent. Expiry and access checks are separate snapshots. A later renewal or grant can change the effective permissions. An observer seeing new shares cannot confirm that recovery has completed.
 
+## Metadata requests
+
+A separate [discovery request](../../docs/discovery.md) can ask for vault names, labels or login usernames. The owner selects the rows on the phone and confirms the selection with biometrics. Rust seals the reply before JavaScript receives it. The separate `passie-discovery-v1` replay journal retains the request digest and deadline, with no search terms or selected rows. The offline test harness checks JavaScript and Rust interoperability for these requests.
+
 ## Boundaries and recovery
 
 - The phone becomes a privileged owner client. The system browser sees the login URL and may retain its own session. JavaScript sees profile details, the terminal code, agent labels, expiry, opaque handles and the sealed reply. It must never receive owner session material or a plaintext agent token from the native module.

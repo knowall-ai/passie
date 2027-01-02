@@ -35,7 +35,7 @@ Example output from a label search
 {"type":"passie.discovery","rows":[{"vault":"Sample","label":"Build"},{"vault":"Sample","label":"Server"}]}
 ```
 
-A rejection returns status 2 with no listing. Failure or timeout returns status 1. Cancelling a selection sends nothing. Results can be partial. The phone limits each picker to 500 candidates and 25 selections. The CLI checks the search terms against returned vault names in vault mode and against titles in the other modes. It follows the native picker’s ASCII case rules. Each field must fit in 180 UTF-8 bytes and the whole JSON reply in 2,000 UTF-8 bytes. Narrow the query or select fewer rows if necessary. A missing entry never proves a credential is absent.
+A rejection returns status 2 with no listing. Failure or timeout returns status 1. Cancelling a selection sends nothing. Only eligible, displayable entries appear. More than 500 candidates in either picker or duplicate vault names in the candidate list abort the request. Each picker allows up to 25 selections. The CLI checks the search terms against returned vault names in vault mode and against titles in the other modes. It follows the native picker’s ASCII case rules. Each field must fit in 180 UTF-8 bytes and the whole JSON reply in 2,000 UTF-8 bytes. Narrow the query or select fewer rows if necessary. A missing entry never proves a credential is absent.
 
 ## Privacy
 

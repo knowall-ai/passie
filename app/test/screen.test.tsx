@@ -7,6 +7,7 @@ import {
   generateIdentity,
   parsePairing,
   createOnceRequest,
+  createDiscovery,
   createGrant,
   inspectGrant,
   openGrant,
@@ -573,6 +574,12 @@ test("release builds refuse manual grants from links and scans but still review 
     false,
   );
   mockGranted = true;
+  const metadata = createDiscovery(randomBytes, {
+    agent: "Helper",
+    mode: "labels",
+    terms: [],
+    purpose: "Search",
+  });
   const grant = createGrant(randomBytes, oneOffScope);
   const receipt = createOnceRequest(randomBytes, oneOffScope);
   jest.mocked(Linking.getInitialURL).mockResolvedValue(grant.link);
@@ -586,6 +593,16 @@ test("release builds refuse manual grants from links and scans but still review 
   expect(await screen.findByText(blocked)).toBeTruthy();
   expect(screen.queryByLabelText("Terminal code")).toBeNull();
   expect(screen.queryByLabelText("One-hour agent token")).toBeNull();
+  await press("Scan QR code");
+  await fireEvent(await screen.findByTestId("camera"), "barcodeScanned", {
+    data: metadata.link,
+  });
+  expect(
+    await screen.findByText(
+      /Metadata discovery requires the Android research build/,
+    ),
+  ).toBeTruthy();
+  expect(screen.queryByLabelText("Terminal code")).toBeNull();
   await press("Scan QR code");
   await fireEvent(await screen.findByTestId("camera"), "barcodeScanned", {
     data: receipt,
@@ -644,7 +661,14 @@ test("QR grant checks the terminal and biometrics and releases only an encrypted
   await fireEvent(await screen.findByTestId("camera"), "barcodeScanned", {
     data: p.link,
   });
-  if (screen.queryByText("Reject")) await press("Reject");
+  await fireEvent.changeText(
+    await screen.findByLabelText("Terminal code"),
+    p.challenge,
+  );
+  await press("Reject");
+  expect(
+    await screen.findByText(/Could not complete the request/),
+  ).toBeTruthy();
   expect(sendEnvelope).toHaveBeenCalledTimes(1);
 });
 test("a rejected grant link sends no token and does not use the old decision path", async () => {
@@ -656,7 +680,7 @@ test("a rejected grant link sends no token and does not use the old decision pat
   const code = await screen.findByLabelText("Terminal code");
   await press("Reject");
   expect(sendEnvelope).not.toHaveBeenCalled();
-  await fireEvent.changeText(code,p.challenge);
+  await fireEvent.changeText(code, p.challenge);
   await press("Reject");
   expect(await screen.findByText(/Rejection sent/)).toBeTruthy();
   expect(
