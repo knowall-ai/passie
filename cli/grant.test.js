@@ -24,6 +24,13 @@ const token =
   randomBytes(24).toString("base64url") +
   "::" +
   randomBytes(32).toString("base64");
+const info = { id: "N/A", personal_access_token_name: "[Agent] example" };
+const viewer = {
+  name: "Sample",
+  id: "expected",
+  share_type: "Vault",
+  share_role: "Viewer",
+};
 const make = () => createGrant(randomBytes, scope, account);
 const answer = (p, t = token) =>
   sealGrant(p.link, account, p.challenge, t, randomBytes);
@@ -120,8 +127,11 @@ test("isolated login, exact share, item permission, local job then logout withou
       );
       assert.equal(env.PROTON_PASS_SESSION_DIR, dir);
       assert.notEqual(dir, process.env.HOME);
-      if (args[0] === "vault")
-        return '{"vaults":[{"name":"Sample","share_id":"expected","role":"viewer"}]}';
+      if (args[0] === "info") return JSON.stringify(info);
+      if (args[0] === "share") {
+        assert.deepEqual(args, ["share", "list", "--output", "json"]);
+        return JSON.stringify({ shares: [viewer] });
+      }
       if (args[0] === "item") return '{"items":[]}';
     },
     async (cmd, env) => {
@@ -131,7 +141,14 @@ test("isolated login, exact share, item permission, local job then logout withou
       actions.push("job");
     },
   );
-  assert.deepEqual(actions, ["login", "vault", "item", "job", "logout"]);
+  assert.deepEqual(actions, [
+    "login",
+    "info",
+    "share",
+    "item",
+    "job",
+    "logout",
+  ]);
   assert(!existsSync(dir));
 });
 
@@ -140,6 +157,12 @@ test("wrong vault, extra grants, permission failures, cancellation and failed jo
     "name",
     "id",
     "extra",
+    "extra-item",
+    "wrong-type",
+    "folder",
+    "ordinary",
+    "unreadable",
+    "unknown-schema",
     "role",
     "unknown",
     "login",
@@ -154,27 +177,41 @@ test("wrong vault, extra grants, permission failures, cancellation and failed jo
     const c = new AbortController();
     await assert.rejects(
       runGrant(
-        { ...job, signal: c.signal },
+        {
+          ...job,
+          signal: c.signal,
+          vault: mode === "unreadable" ? "ERROR" : job.vault,
+        },
         async ([cmd], env) => {
           dir = env.HOME;
           if (cmd === "login" && mode === "login") throw Error();
-          if (cmd === "vault") {
-            const row = {
-              role:
-                mode === "unknown"
-                  ? undefined
-                  : mode === "role"
-                    ? "editor"
-                    : "viewer",
-              name: mode === "name" ? "Other" : "Sample",
-              share_id: mode === "id" ? "other" : "expected",
-            };
-            return JSON.stringify(mode === "extra" ? [row, row] : [row]);
+          if (cmd === "info")
+            return JSON.stringify(
+              mode === "ordinary"
+                ? { ...info, personal_access_token_name: "ordinary" }
+                : info,
+            );
+          if (cmd === "share") {
+            const row = { ...viewer };
+            if (mode === "name") row.name = "Other";
+            if (mode === "unreadable") row.name = "ERROR";
+            if (mode === "id") row.id = "other";
+            if (mode === "role") row.share_role = "Editor";
+            if (mode === "unknown") delete row.share_role;
+            if (mode === "wrong-type") row.share_type = "Item";
+            if (mode === "folder") row.share_type = "Folder";
+            const shares = [row];
+            if (mode === "extra") shares.push(row);
+            if (mode === "extra-item")
+              shares.push({ ...row, id: "other", share_type: "Item" });
+            return JSON.stringify(
+              mode === "unknown-schema" ? { shares, more: true } : { shares },
+            );
           }
           if (cmd === "item") {
             if (mode === "cancel") c.abort();
             if (mode === "denied") throw Error();
-            return mode === "malformed" ? "{}" : "[]";
+            return mode === "malformed" ? "{}" : '{"items":[]}';
           }
           if (cmd === "logout") out = true;
         },
@@ -219,8 +256,9 @@ cd "$(dirname "$0")"
 echo "$1" >>actions
 case "$1" in
 login) test -n "$PROTON_PASS_PERSONAL_ACCESS_TOKEN"; echo "$HOME" >session ;;
-vault) echo '[{"name":"Sample","share_id":"expected","role":"viewer"}]' ;;
-item) echo '[]' ;;
+info) echo '${JSON.stringify(info)}' ;;
+share) echo '${JSON.stringify({ shares: [viewer] })}' ;;
+item) echo '{"items":[]}' ;;
 logout) test -z "\${PROTON_PASS_PERSONAL_ACCESS_TOKEN:-}" ;;
 esac
 `,
@@ -242,7 +280,14 @@ ${body}
   assert.equal(await require("./grant").supervise(fixture), true);
   const actions = () =>
     readFileSync(join(root, "actions"), "utf8").trim().split("\n");
-  assert.deepEqual(actions(), ["login", "vault", "item", "job", "logout"]);
+  assert.deepEqual(actions(), [
+    "login",
+    "info",
+    "share",
+    "item",
+    "job",
+    "logout",
+  ]);
   const cleaned = () =>
     !existsSync(readFileSync(join(root, "session"), "utf8").trim());
   assert(cleaned());

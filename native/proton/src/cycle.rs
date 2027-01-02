@@ -108,6 +108,9 @@ async fn job(server: muon_test::Server, reply: Reply) {
     let log = Log(Cell::new(0));
     // SHARE_FIXTURE
     let vault = issuer::resolve(client, &req.vault).await.unwrap();
+    let stale = crate::domain::ShareId::new("replaced_share".into());
+    assert!(issuer::issue(client, &req, &stale, &log).await.is_err());
+    assert_eq!(log.0.get(), 0);
     let row = Arc::new(Mutex::new(Value::Null));
     let record = row.clone();
     let recorder = api.new_recorder();
