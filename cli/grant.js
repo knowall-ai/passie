@@ -74,6 +74,8 @@ async function createSession(cli) {
     XDG_CONFIG_HOME: dir,
     PROTON_PASS_SESSION_DIR: dir,
     PROTON_PASS_KEY_PROVIDER: "env",
+    PROTON_PASS_DISABLE_TELEMETRY: "1",
+    PROTON_PASS_NO_UPDATE_CHECK: "1",
     PROTON_PASS_ENCRYPTION_KEY: randomBytes(32).toString("hex"),
     PROTON_PASS_AGENT_REASON: "Check the approved vault for one local job",
   };
@@ -107,17 +109,34 @@ async function runGrant(
       signal,
     );
 
-    const listing = JSON.parse(
-      await invoke(["vault", "list", "--output", "json"], env, signal),
+    // The CLI's agent prefix is a sanity check only. The operator must still
+    // verify the agent flag and expiry in Proton before sending the token.
+    const info = JSON.parse(
+      await invoke(["info", "--output", "json"], env, signal),
     );
-    const vaults = Array.isArray(listing) ? listing : listing?.vaults;
     if (
-      !Array.isArray(vaults) ||
-      vaults.length !== 1 ||
-      vaults[0].share_id !== share ||
-      vaults[0].name !== vault ||
-      typeof vaults[0].role !== "string" ||
-      vaults[0].role.toLowerCase() !== "viewer"
+      info?.id !== "N/A" ||
+      typeof info.personal_access_token_name !== "string" ||
+      !info.personal_access_token_name.startsWith("[Agent] ")
+    )
+      throw Error();
+
+    // vault list omits roles. An unfiltered share list also exposes unexpected
+    // item and folder grants. Reject an unreadable vault's CLI sentinel name.
+    const listing = JSON.parse(
+      await invoke(["share", "list", "--output", "json"], env, signal),
+    );
+    const row = listing?.shares?.[0];
+    if (
+      !Array.isArray(listing?.shares) ||
+      Object.keys(listing).length !== 1 ||
+      listing.shares.length !== 1 ||
+      row?.share_type !== "Vault" ||
+      row.share_role !== "Viewer" ||
+      row.id !== share ||
+      row.name !== vault ||
+      row.name === "ERROR" ||
+      Object.keys(row).length !== 4
     )
       throw Error();
     const items = JSON.parse(
@@ -127,7 +146,7 @@ async function runGrant(
         signal,
       ),
     );
-    if (!Array.isArray(items) && !Array.isArray(items?.items)) throw Error();
+    if (!Array.isArray(items?.items)) throw Error();
     signal.throwIfAborted();
     await start(
       executable,
