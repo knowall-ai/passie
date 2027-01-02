@@ -28,9 +28,9 @@ export function ProtonPanel({
       <View style={s.card}>
         <Text style={s.bold}>Proton Pass · Android research build</Text>
         <Text style={s.body}>
-          Use a disposable test account only. Sign in through Proton in your
-          browser, then return here to confirm with biometrics. This phone
-          receives owner access for this session.
+          Synthetic tests only. Never use a real Proton account. Signing in
+          gives this device owner access. Disconnecting here may leave the
+          remote session active.
         </Text>
         <Button
           title="Sign in with Proton"

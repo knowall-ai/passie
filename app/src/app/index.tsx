@@ -287,7 +287,7 @@ export default function Passie() {
       return (
         <>
           <AccountButton
-            key={account}
+            key={`account-${account}`}
             id={account}
             disabled={busy}
             open={() => {
@@ -303,7 +303,7 @@ export default function Passie() {
           />
           {proton && (
             <ProtonPanel
-              key={account}
+              key={`proton-${account}`}
               profile={account}
               owner={owner}
               setOwner={setOwner}

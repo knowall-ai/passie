@@ -12,6 +12,7 @@ module="$app/modules/passie-proton"
 mkdir -p "$module" "$work/packages"
 cp -R ../../packages/protocol "$work/packages/"
 cp -R ../../app/{src,assets,.npmrc,package.json,package-lock.json,app.json,tsconfig.json} "$app/"
+cp lab-entry.js "$app/"
 cp -R android expo-module.config.json "$module/"
 sourceDir="$module/android/src/main"
 mkdir -p "$sourceDir/jniLibs/arm64-v8a"
@@ -19,6 +20,9 @@ cp "$CARGO_TARGET_DIR/aarch64-linux-android/debug/libpass.so" "$sourceDir/jniLib
 cp -R "$PASS_BUILD/bindings/uniffi" "$sourceDir/java/"
 cd "$app"
 node <<'JS'
+const pkg = require('./package.json');
+pkg.main = 'lab-entry.js';
+require('fs').writeFileSync('package.json', JSON.stringify(pkg));
 const config = require('./app.json');
 const {expo} = config;
 expo.android.package = 'ie.getpass.issuerlab';
