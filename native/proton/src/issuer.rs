@@ -51,6 +51,9 @@ pub(super) async fn issue<C: PassClientContext>(
     journal: &dyn Journal,
 ) -> Result<String> {
     ensure!(client.is_user_account());
+    // The biometric prompt may have stayed open while the owner changed
+    // vaults. Re-resolve the exact name and share before any mutation.
+    ensure!(resolve(client, &req.vault).await? == *vault);
     let start = now();
     ensure!(start > 0 && req.deadline > start && req.deadline - start <= 300);
     let expiry = start + 3600;
