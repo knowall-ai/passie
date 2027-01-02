@@ -47,6 +47,8 @@ test("bounded search, syntax, counts and lifetime", () => {
     { profile: undefined },
     { terms: ["ab"] },
     { terms: [] },
+    { terms: Array(1) },
+    { terms: Object.assign(Array(3), { 0: "one", 2: "two" }) },
     { terms: [""] },
     { terms: ["*"] },
     { terms: Array(6).fill("a") },

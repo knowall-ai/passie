@@ -38,6 +38,11 @@ function requestItems(options) {
     terms.length > 5
   )
     throw Error();
+  const encodedTerms = [];
+  for (let i = 0; i < terms.length; i++) {
+    if (!Object.hasOwn(terms, i)) throw Error();
+    encodedTerms.push(encode(terms[i], 32));
+  }
   const salt = randomBytes(16);
   const body = [
     "passie:items/v1",
@@ -47,7 +52,7 @@ function requestItems(options) {
     expiresAt,
     count,
     encode(purpose, 80),
-    terms.map((t) => encode(t, 32)).join("~"),
+    encodedTerms.join("~"),
   ].join(".");
   const raw = token.split("::")[1];
   const key = Buffer.from(raw, "base64url");
