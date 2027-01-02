@@ -1,0 +1,8 @@
+[package]
+name = "passie-bindgen-probe"
+publish = false
+version = "0.0.1"
+edition = "2024"
+
+[dependencies]
+uniffi = { version = "=0.33.0", features = ["cli"] }

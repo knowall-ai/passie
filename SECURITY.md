@@ -53,3 +53,7 @@ The [paired demo](cli/README.md) uses a separate format. Each profile pins one w
 The mobile client keeps profile pairings in Expo SecureStore and checks biometrics for pairing and approval. This is an app-level check. The CLI stores disposable signing keys and pending state unencrypted under the current OS user. A compromised host, malicious update or restored backup can undermine these protections. Keep the demo separate from real provider credentials.
 
 The paired demo uses local named profiles. A signed request binds the selected profile to both devices. The CLI checks an encrypted response against that pending request and consumes it once. Forget a lost device on each side separately. The demo has no remote revocation service.
+
+## Isolated Android issuer experiment
+
+The [optional lab module](native/proton/README.md) adds a privileged, in-memory Proton owner session on the phone. This changes the trust boundary. A compromised mobile process could access the owner's vaults. Keep this module out of release builds and use only synthetic fixtures. Reject ambiguous vaults, partial provider results and failed biometric checks. Verify and revoke unexpected tokens directly in Proton after any interruption. Browser and remote sessions can survive local logout or process death.

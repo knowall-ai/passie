@@ -31,6 +31,8 @@ import { returnDecision } from "../returnDecision";
 import { HistoryFull } from "../accessLog";
 import { AccessHistory } from "../AccessHistory";
 import { connectedOrigin } from "../bridge";
+import { ProtonPanel } from "../ProtonPanel";
+import { proton, signOut, type Owner } from "../proton";
 import { GrantPanel } from "../GrantPanel";
 import { inspectGrant, type GrantRequest } from "@passie/protocol";
 import { LivePanel } from "../LivePanel";
@@ -54,6 +56,7 @@ type Screen =
     };
 
 export default function Passie() {
+  const [owner, setOwner] = useState<Owner>();
   const [profile, setProfile] = useState<Profile>();
   const [screen, setScreen] = useState<Screen>({ kind: "home" });
   const [legacy, setLegacy] = useState<string>();
@@ -211,6 +214,8 @@ export default function Passie() {
     if (screen.kind === "grant")
       return (
         <GrantPanel
+          owner={owner}
+          setOwner={setOwner}
           key={screen.request.id}
           account={account}
           link={screen.link}
@@ -227,9 +232,26 @@ export default function Passie() {
             id={account}
             disabled={busy}
             open={() => {
-              if (!locking.current) show({ kind: "profiles" });
+              if (locking.current) return;
+              if (owner) {
+                void run(async () => {
+                  await signOut();
+                  setOwner(undefined);
+                  show({ kind: "profiles" });
+                }, "Could not disconnect Proton.");
+              } else show({ kind: "profiles" });
             }}
           />
+          {proton && (
+            <ProtonPanel
+              key={account}
+              profile={account}
+              owner={owner}
+              setOwner={setOwner}
+              busy={busy}
+              run={run}
+            />
+          )}
           <Heading title="Review access">
             Scan a QR code or paste a link. One-off requests need no pairing.
             Manage tokens in Proton Pass.

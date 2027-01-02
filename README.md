@@ -20,6 +20,8 @@
 > [!WARNING]
 > **Experimental.** Passie verifies consent. Token creation, verification and revocation remain separate steps in Proton Pass. Released builds may still show the older demo.
 
+The separate [Android issuer experiment](native/proton/README.md) is excluded from standard builds. Its test harness simulates Proton responses. The lab APK can contact Proton. Use synthetic tests only and keep real accounts disconnected.
+
 ## Experimental job access
 
 The [phone grant flow](docs/phone-grants.md) is available only in development builds. Release builds reject its QR codes and links before showing a terminal code or token field. The user supplies a short-lived token issued in Proton on their phone. The waiting job checks access in a temporary session. The existing decision flow below remains consent only. Use synthetic test inputs pending release review.

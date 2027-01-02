@@ -15,3 +15,11 @@ regex = '''(?i)(?:bunker|nostrconnect)://[0-9a-f]{64}[^\s"'<>]*[?&]secret=[^&\s"
 id = "passie-invitation"
 description = "Passie bridge pairing invitation"
 regex = '''passie:bridge/v1\.[A-Za-z0-9_-]{65,}'''
+
+# Cargo lists the public curve25519-dalek crate immediately after crypto_secretbox.
+[[allowlists]]
+description = "Exact Rust dependency name in the Android issuer lockfile"
+condition = "AND"
+paths = ['''(^|/)native/proton/Cargo\.lock$''']
+regexTarget = "secret"
+regexes = ['''^curve25519-dalek$''']

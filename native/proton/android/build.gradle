@@ -1,0 +1,17 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+group = 'ie.getpass.proton'
+version = '0.0.1'
+android {
+  namespace "ie.getpass.proton"
+  defaultConfig { minSdk 30 }
+  // The research module must never ship in a release build.
+  variantFilter { variant ->
+    if (variant.buildType.name != "debug") variant.setIgnore(true)
+  }
+}
+dependencies {
+  implementation "net.java.dev.jna:jna:5.17.0@aar"
+}
