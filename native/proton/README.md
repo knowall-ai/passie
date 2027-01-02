@@ -75,4 +75,19 @@ cd app/android
 
 The generator emits Kotlin and Swift interfaces. Only Android has a host implementation. An APK from this command requires Metro and is for development only. The Android package is `ie.getpass.issuerlab`. Use an isolated device to avoid collisions between apps handling the same custom scheme.
 
+### Offline Android emulator check
+
+The lab entry mounts the single review screen directly. Passie validates requests through React Native Linking. This avoids a development router error page that exposed request text. Use synthetic fixtures only. Keep all credentials and real accounts off the test device.
+
+To test without Metro on an API 34 emulator that advertises ARM64 support, start in the generated lab app directory containing package.json. Use a fresh scratch directory. The legacy packaging flag lets Android extract the ARM libraries.
+
+```sh
+mkdir -p android/app/src/debug/assets
+npx --no-install expo export:embed --entry-file lab-entry.js --platform android --dev true --minify false --bundle-output android/app/src/debug/assets/index.android.bundle --assets-dest android/app/src/debug/res
+cd android
+./gradlew :app:assembleDebug -Pexpo.useLegacyPackaging=true
+```
+
+Install the debug APK on the isolated emulator. Open a synthetic item request from a cold start, then while the home screen is open. Check that the expected scope is visible and the raw link stays hidden. While reviewing a request, open a different link and confirm the first request remains on screen. Reject and confirm the home screen returns.
+
 Before distribution, verify the external login and deletion lifecycle with Proton, audit the full owner-session and local journal implementation, exercise real Android biometric prompts and interruption recovery, and resolve all third-party licence and source obligations. See [third-party notices](../../THIRD_PARTY_NOTICES.md).
