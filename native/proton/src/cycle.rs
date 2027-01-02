@@ -39,8 +39,14 @@ async fn refuse_vault_removed_during_approval(server: muon_test::Server) {
     job(server, Reply::Disappeared).await;
 }
 
+#[muon_test::test]
+async fn invalid_created_id_keeps_pending_reservation(server: muon_test::Server) {
+    job(server, Reply::InvalidId).await;
+}
+
 #[derive(Clone, Copy)]
 enum Reply {
+    InvalidId,
     Disappeared,
     Viewer,
     Editor,
@@ -136,11 +142,22 @@ async fn job(server: muon_test::Server, reply: Reply) {
         assert!((3590..=3600).contains(&(item["ExpireTime"].as_i64().unwrap() - issuer::now())));
         item["CreateTime"] = json!(now);
         item["ModifyTime"] = json!(now);
-        item["PersonalAccessTokenID"] = json!("fixture_id");
+        item["PersonalAccessTokenID"] = if matches!(reply, Reply::InvalidId) {
+            json!("invalid/id")
+        } else {
+            json!("fixture_id")
+        };
         *record.lock() = item.clone();
         item["Token"] = json!("pst_fixtureonly");
         success(json!({"PersonalAccessToken":item}))
     });
+    if matches!(reply, Reply::InvalidId) {
+        assert!(issuer::issue(client, &req, &vault, &log).await.is_err());
+        assert_hit!(created);
+        assert_eq!(log.0.get(), 1);
+        profile.disconnect().await;
+        return;
+    }
     for _ in 0..2 {
         let row = row.clone();
         api.handler_with_method(Method::GET,PATH,move |_|success(json!({"PersonalAccessTokens":{"PersonalAccessTokens":[row.lock().clone()],"Total":1,"LastToken":null}})));

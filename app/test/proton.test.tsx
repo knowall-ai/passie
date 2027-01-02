@@ -170,7 +170,22 @@ test("inventory displays expiry, revokes by handle and refreshes after confirmat
   expect(mockNative.disconnect).toHaveBeenCalled();
 });
 
-test.each(["storage", "relay", "cleanup"])(
+test("release builds ignore a linked lab module", () => {
+  const dev = jest.replaceProperty(
+    globalThis as typeof globalThis & { __DEV__: boolean },
+    "__DEV__",
+    false,
+  );
+  try {
+    jest.isolateModules(() => {
+      expect(require("../src/proton").proton).toBeNull();
+    });
+  } finally {
+    dev.restore();
+  }
+});
+
+test.each(["storage", "relay", "cleanup", "record"])(
   "keeps a native cleanup path after a %s failure",
   async (stage) => {
     const p = createGrant(randomBytes, scope);
@@ -189,9 +204,9 @@ test.each(["storage", "relay", "cleanup"])(
     );
     if (stage === "storage")
       require("../src/accessLog").appendDecision.mockRejectedValueOnce(Error());
-    if (stage === "cleanup")
+    if (stage === "cleanup" || stage === "record")
       mockNative.finish.mockResolvedValueOnce('{"ok":false}');
-    jest.mocked(sendEnvelope).mockResolvedValue(false);
+    jest.mocked(sendEnvelope).mockResolvedValue(stage === "record");
     await render(
       <GrantPanel
         request={request}
@@ -209,15 +224,17 @@ test.each(["storage", "relay", "cleanup"])(
     await tap("Approve with Proton");
     expect(
       await screen.findByText(
-        stage === "cleanup"
-          ? /Refresh Proton agents/
-          : /Proton confirmed token deletion/,
+        stage === "record"
+          ? /Token sent. Local confirmation failed/
+          : stage === "cleanup"
+            ? /Refresh Proton agents/
+            : /Proton confirmed token deletion/,
       ),
     ).toBeTruthy();
     expect(mockNative.finish).toHaveBeenCalledWith(
       account,
       request.topic,
-      false,
+      stage === "record",
     );
     expect(mockNative.finish).toHaveBeenCalledTimes(1);
     expect(sendEnvelope).toHaveBeenCalledTimes(stage === "storage" ? 0 : 1);

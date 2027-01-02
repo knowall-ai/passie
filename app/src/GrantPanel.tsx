@@ -155,7 +155,15 @@ export function GrantPanel({
       const sent = await sendEnvelope(checked.topic, body);
       if (issued) {
         issued = false;
-        await finish(account, checked.topic, sent);
+        try {
+          await finish(account, checked.topic, sent);
+        } catch (error) {
+          if (!sent) throw error;
+          setNotice(
+            "Token sent. Local confirmation failed. The job may be running. Refresh Proton agents to review cleanup. Revoking the token may interrupt the job.",
+          );
+          return;
+        }
         if (!sent) {
           setNotice(
             "Delivery uncertain. Proton confirmed token deletion. Check the job before retrying.",
