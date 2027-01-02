@@ -17,7 +17,9 @@ interface Provider {
 }
 
 // Installed only in the isolated Android lab build.
-export const proton = requireOptionalNativeModule<Provider>("PassieProton");
+export const proton = __DEV__
+  ? requireOptionalNativeModule<Provider>("PassieProton")
+  : null;
 export type Owner = { profile: string; email: string };
 export type Agent = { handle: string; label: string; expires: number | null };
 export type Inventory = { agents: Agent[]; uncertain: boolean };

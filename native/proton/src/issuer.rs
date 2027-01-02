@@ -65,6 +65,8 @@ pub(super) async fn issue<C: PassClientContext>(
         .await?;
     let secret = Zeroizing::new(issued.env_var);
     drop(Zeroizing::new(issued.token));
+    // Never send an untrusted path segment to grant or DELETE. The durable
+    // reservation stays pending for inventory recovery by unique name and expiry.
     ensure!(valid_id(&issued.id));
     let id = PersonalAccessTokenId::new(issued.id);
     let checked = async {

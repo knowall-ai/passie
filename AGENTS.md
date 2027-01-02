@@ -5,6 +5,7 @@ Passie demonstrates phone approval for an agent request. Read README.md, SECURIT
 ## Code map
 
 - `bridge/` controls access through a separately trusted Proton Pass CLI session. Read its README and run its tests with mock data only. Do not use a real vault or agent for development.
+- `native/proton/` is a separate Android issuer lab. Keep it out of release builds. Run `bash native/proton/check.sh test` with the pinned SDK and synthetic fixtures as described in its README. Never use a live account.
 - `app/` contains the React Native client. Keep approval explicit and profile selection visible.
 - `cli/` verifies signed decisions and runs the workstation demo. Treat input as data. Never pass replies as command arguments.
 - `packages/protocol/` is shared by those two clients. Reinstall both local copies with `npm ci` after changes.

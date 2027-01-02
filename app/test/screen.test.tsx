@@ -661,7 +661,14 @@ test("QR grant checks the terminal and biometrics and releases only an encrypted
   await fireEvent(await screen.findByTestId("camera"), "barcodeScanned", {
     data: p.link,
   });
-  if (screen.queryByText("Reject")) await press("Reject");
+  await fireEvent.changeText(
+    await screen.findByLabelText("Terminal code"),
+    p.challenge,
+  );
+  await press("Reject");
+  expect(
+    await screen.findByText(/Could not complete the request/),
+  ).toBeTruthy();
   expect(sendEnvelope).toHaveBeenCalledTimes(1);
 });
 test("a rejected grant link sends no token and does not use the old decision path", async () => {
