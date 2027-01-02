@@ -45,6 +45,9 @@ const build =
   Constants.platform?.android?.versionCode ??
   Constants.platform?.ios?.buildNumber;
 
+const grantUnavailable =
+  "Token transfer is unavailable in release builds. Ask for a receipt-only approval request.";
+
 type Screen =
   | { kind: "home" | "profiles" | "live" | "scan" | "forget" }
   | { kind: "items"; link: string; request: ReturnType<typeof inspectItems> }
@@ -148,6 +151,10 @@ export default function Passie() {
           return;
         }
         if (link.startsWith("passie:grant/")) {
+          if (!__DEV__) {
+            show({ kind: "home" }, grantUnavailable);
+            return;
+          }
           show({
             kind: "grant",
             link,
@@ -261,6 +268,8 @@ export default function Passie() {
           close={close}
         />
       );
+    if (screen.kind === "grant" && !__DEV__)
+      return <Text accessibilityRole="alert">{grantUnavailable}</Text>;
     if (screen.kind === "grant")
       return (
         <GrantPanel

@@ -1,6 +1,6 @@
 # One-job Proton access
 
-Experimental. Use synthetic credentials and an isolated provider double during development. The supported production path still requires review and testing on hardware. The latest published mobile builds cannot open grant requests.
+Development builds only. Use synthetic credentials and an isolated provider double. Release builds refuse manual token transfers from any input, including QR codes and deep links. Receipt-only approvals remain available. Provider verification, independent security review and physical device testing are still required before considering production support.
 
 ## How it works
 
