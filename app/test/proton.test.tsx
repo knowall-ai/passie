@@ -250,45 +250,54 @@ const discovery = () =>
     },
     account,
   );
-test("metadata review shows the exact scope, filters and account before native selection", async () => {
-  const p = discovery();
-  const request = inspectDiscovery(p.link, account);
-  await render(
-    <DiscoveryPanel
-      link={p.link}
-      request={request}
-      owner={{ profile: account, email }}
-      setOwner={() => {}}
-      close={() => {}}
-    />,
-  );
-  expect(
-    screen.getByText("Vault names, item labels and login usernames"),
-  ).toBeTruthy();
-  expect(screen.getByText("Build or Server")).toBeTruthy();
-  expect(screen.queryByText("Choose vaults to search")).toBeNull();
-  await fireEvent.changeText(
-    await screen.findByLabelText("Terminal code"),
-    p.challenge,
-  );
-  expect(await screen.findByText(email)).toBeTruthy();
-  const body = ["A".repeat(43), "B".repeat(32), "C".repeat(145)].join(".");
-  mockNative.discover
-    .mockResolvedValueOnce(JSON.stringify({ ok: true, topic: "wrong", body }))
-    .mockResolvedValueOnce(
-      JSON.stringify({ ok: true, topic: request.topic, body }),
+test.each(["sent", "uncertain"])(
+  "metadata review verifies scope and reports delivery as %s",
+  async (status) => {
+    const p = discovery();
+    const request = inspectDiscovery(p.link, account);
+    await render(
+      <DiscoveryPanel
+        link={p.link}
+        request={request}
+        owner={{ profile: account, email }}
+        setOwner={() => {}}
+        close={() => {}}
+      />,
     );
-  jest.mocked(sendEnvelope).mockResolvedValue(true);
-  await tap("Choose vaults to search");
-  expect(await screen.findByText(/Nothing sent/)).toBeTruthy();
-  expect(sendEnvelope).not.toHaveBeenCalled();
-  await tap("Choose vaults to search");
-  expect(await screen.findByText(/Encrypted selection sent/)).toBeTruthy();
-  expect(sendEnvelope).toHaveBeenCalledWith(request.topic, body);
-  expect(mockNative.approve).not.toHaveBeenCalled();
-  expect(mockNative.inventory).not.toHaveBeenCalled();
-  expect(screen.queryByText("Choose vaults to search")).toBeNull();
-}, 20000);
+    expect(
+      screen.getByText("Vault names, item labels and login usernames"),
+    ).toBeTruthy();
+    expect(screen.getByText("Build or Server")).toBeTruthy();
+    expect(screen.queryByText("Choose vaults to search")).toBeNull();
+    await fireEvent.changeText(
+      await screen.findByLabelText("Terminal code"),
+      p.challenge,
+    );
+    expect(await screen.findByText(email)).toBeTruthy();
+    const body = ["A".repeat(43), "B".repeat(32), "C".repeat(145)].join(".");
+    mockNative.discover
+      .mockResolvedValueOnce(JSON.stringify({ ok: true, topic: "wrong", body }))
+      .mockResolvedValueOnce(
+        JSON.stringify({ ok: true, topic: request.topic, body }),
+      );
+    if (status === "sent") jest.mocked(sendEnvelope).mockResolvedValue(true);
+    else jest.mocked(sendEnvelope).mockRejectedValueOnce(Error());
+    await tap("Choose vaults to search");
+    expect(await screen.findByText(/Nothing sent/)).toBeTruthy();
+    expect(sendEnvelope).not.toHaveBeenCalled();
+    await tap("Choose vaults to search");
+    expect(
+      await screen.findByText(
+        status === "sent" ? /Encrypted selection sent/ : /Delivery uncertain/,
+      ),
+    ).toBeTruthy();
+    expect(sendEnvelope).toHaveBeenCalledWith(request.topic, body);
+    expect(mockNative.approve).not.toHaveBeenCalled();
+    expect(mockNative.inventory).not.toHaveBeenCalled();
+    expect(screen.queryByText("Choose vaults to search")).toBeNull();
+  },
+  20000,
+);
 test("declining discovery discloses no rows and needs no Proton sign-in", async () => {
   const p = discovery();
   await render(

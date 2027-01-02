@@ -99,7 +99,7 @@ export function DiscoveryPanel({
       await check();
       setDone(true);
       setCode("");
-      const sent = await sendEnvelope(request.topic, body);
+      const sent = await sendEnvelope(request.topic, body).catch(() => false);
       setNotice(
         !sent
           ? "Delivery uncertain. Ask for a new request if needed."

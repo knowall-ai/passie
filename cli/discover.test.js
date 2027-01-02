@@ -172,6 +172,13 @@ test("reject has no payload and cannot be replayed or treated as a grant", () =>
   assert.throws(() => inspectDiscovery(g.link, profile));
 });
 test("discovery accepts only the three field sets and bounded search terms", () => {
+  const inherited = Object.assign(Object.create({ terms: [] }), {
+    agent: scope.agent,
+    purpose: scope.purpose,
+    mode: scope.mode,
+    extra: true,
+  });
+  assert.throws(() => createDiscovery(randomBytes, inherited, profile));
   for (const changes of [
     { mode: "passwords" },
     { mode: "viewer" },

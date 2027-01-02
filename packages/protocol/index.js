@@ -556,7 +556,8 @@ function validateDiscovery({ agent, purpose, mode, terms }) {
 }
 function createDiscovery(random, scope, account = "personal") {
   validateDiscovery(scope);
-  check(Reflect.ownKeys(scope).length === 4);
+  check(Reflect.ownKeys(scope).length === 4 &&
+    ["agent", "purpose", "mode", "terms"].every(key => Object.hasOwn(scope, key)));
   const sender = generateIdentity(random);
   const receiver = nacl.box.keyPair.fromSecretKey(random(32));
   const challenge = encode(random(16));
