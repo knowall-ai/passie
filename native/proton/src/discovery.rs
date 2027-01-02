@@ -90,6 +90,17 @@ pub(super) fn choose<T>(rows: &[T], indices: Vec<u32>) -> Result<Vec<&T>> {
         .collect()
 }
 
+// Bound provider waits inside the native owner lock. Timing out only the
+// JavaScript caller would leave subsequent owner actions permanently blocked.
+pub(super) async fn fetch<T>(deadline: i64, operation: impl Future<Output = T>) -> Result<T> {
+    let remaining = deadline.saturating_sub(now());
+    ensure!(remaining > 0);
+    let limit = std::time::Duration::from_secs(remaining.min(30) as u64);
+    let result = tokio::time::timeout(limit, operation).await?;
+    ensure!(now() < deadline);
+    Ok(result)
+}
+
 pub(super) async fn select<C: PassClientContext>(
     owner: &PassClient<C>,
     req: &Discovery,
@@ -97,13 +108,14 @@ pub(super) async fn select<C: PassClientContext>(
     host: &dyn PhonePlatform,
 ) -> Result<String> {
     ensure!(owner.is_user_account());
-    owner.clear_cache().await;
-    let vaults = owner
-        .list_vaults()
-        .await?
-        .into_iter()
-        .map(|v| (v.content.name, v.share_id))
-        .collect();
+    let vaults = fetch(req.channel.deadline, async {
+        owner.clear_cache().await;
+        owner.list_vaults().await
+    })
+    .await??
+    .into_iter()
+    .map(|v| (v.content.name, v.share_id))
+    .collect();
     let selected = pick_vaults(req, vaults, host)?;
     let mut rows = Vec::new();
     if req.mode == "vaults" {
@@ -118,8 +130,9 @@ pub(super) async fn select<C: PassClientContext>(
     }
     for (vault, id) in selected {
         ensure!(now() < req.channel.deadline);
-        let overflow = owner
-            .list_items_until(&id, |item| {
+        let overflow = fetch(
+            req.channel.deadline,
+            owner.list_items_until(&id, |item| {
                 if eligible(&id, &item.share_id, &item.state) {
                     if let Some(row) = req.item(&vault, &item.content.title, &item.content.content)
                     {
@@ -130,8 +143,9 @@ pub(super) async fn select<C: PassClientContext>(
                     }
                 }
                 ControlFlow::Continue(())
-            })
-            .await?;
+            }),
+        )
+        .await??;
         ensure!(overflow.is_none());
     }
     pick_rows(req, &rows, email, host)
@@ -183,6 +197,23 @@ mod tests {
         path::PathBuf,
         sync::atomic::{AtomicBool, Ordering},
     };
+
+    #[tokio::test]
+    async fn stalled_discovery_drops_owner_lock_and_rejects_expired_work() {
+        let owner = parking_lot::Mutex::new(());
+        let stalled = async {
+            let _lock = owner.lock();
+            std::future::pending::<()>().await
+        };
+        assert!(fetch(now() + 1, stalled).await.is_err());
+        assert!(owner.try_lock().is_some());
+        assert!(
+            fetch(now(), async { panic!("expired request started") })
+                .await
+                .is_err()
+        );
+        assert_eq!(fetch(now() + 60, async { 42 }).await.unwrap(), 42);
+    }
 
     struct Screen {
         consumed: AtomicBool,

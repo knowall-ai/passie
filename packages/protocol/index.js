@@ -551,8 +551,12 @@ const discoveryPrefix = "passie:discover/v1.";
 function validateDiscovery({ agent, purpose, mode, terms }) {
   validateScope({ agent, purpose, vault: "Discovery", role: "viewer", durationMinutes: 60 });
   check(["vaults", "labels", "usernames"].includes(mode));
-  check(Array.isArray(terms) && terms.length <= 5 && terms.every(t =>
-    typeof t === "string" && /^[a-zA-Z0-9][a-zA-Z0-9_. -]{0,31}$/.test(t) && t.trim() === t));
+  check(Array.isArray(terms) && terms.length <= 5);
+  for (let i = 0; i < terms.length; i++) {
+    check(Object.hasOwn(terms, i));
+    const t = terms[i];
+    check(typeof t === "string" && /^[a-zA-Z0-9][a-zA-Z0-9_. -]{0,31}$/.test(t) && t.trim() === t);
+  }
 }
 function createDiscovery(random, scope, account = "personal") {
   validateDiscovery(scope);
