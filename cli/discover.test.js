@@ -116,6 +116,14 @@ test("replies must match the requested field and the phone's byte limit", () => 
   }
 });
 
+test("empty search allows labels exactly 180 UTF-8 bytes long", () => {
+  const p = createDiscovery(randomBytes, { ...scope, terms: [] }, profile);
+  const rows = [{ vault: "Sample", label: "é".repeat(90) }];
+  assert.deepEqual(
+    openDiscovery(p, profile, respond(p.link, p.challenge, rows)),
+    rows,
+  );
+});
 test("vault-only results cannot include item labels or usernames", () => {
   const p = createDiscovery(
     randomBytes,
@@ -168,6 +176,8 @@ test("discovery accepts only the three field sets and bounded search terms", () 
     { mode: "passwords" },
     { mode: "viewer" },
     { terms: [""] },
+    { terms: ["É"] },
+    { terms: ["K"] },
     { terms: ["bad|term"] },
     { terms: Array(6).fill("item") },
     { vault: "Test" },
