@@ -186,6 +186,8 @@ test("discovery accepts only the three field sets and bounded search terms", () 
     { terms: ["É"] },
     { terms: ["K"] },
     { terms: ["bad|term"] },
+    { terms: Array(1) },
+    { terms: Object.assign(Array(3), { 0: "Build", 2: "Server" }) },
     { terms: Array(6).fill("item") },
     { vault: "Test" },
   ]) {

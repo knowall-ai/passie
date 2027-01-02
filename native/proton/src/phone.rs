@@ -121,7 +121,10 @@ impl PhoneOwner {
             let session = self.session.lock();
             ensure!(session.authenticated());
             let owner = session.owner.as_ref().unwrap();
-            let user = owner.get_user_info_user().await?;
+            let user = super::discovery::fetch(
+                request.channel.deadline,
+                owner.get_user_info_user(),
+            ).await??;
             ensure!(session.expected_user.as_ref() == Some(&user.id));
             let body = super::discovery::select(owner, &request, &user.email, self.host.0.as_ref())
                 .await?;
