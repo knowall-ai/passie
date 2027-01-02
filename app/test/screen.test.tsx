@@ -566,6 +566,36 @@ test("a warm link cannot switch an active review or send a reply on close", asyn
   expect(authenticateAsync).not.toHaveBeenCalled();
 });
 
+test("release builds refuse manual grants from links and scans but still review receipts", async () => {
+  jest.replaceProperty(
+    globalThis as typeof globalThis & { __DEV__: boolean },
+    "__DEV__",
+    false,
+  );
+  mockGranted = true;
+  const grant = createGrant(randomBytes, oneOffScope);
+  const receipt = createOnceRequest(randomBytes, oneOffScope);
+  jest.mocked(Linking.getInitialURL).mockResolvedValue(grant.link);
+  await render(<Passie />);
+  const blocked = /Token transfer is unavailable in release builds/;
+  expect(await screen.findByText(blocked)).toBeTruthy();
+  await press("Scan QR code");
+  await fireEvent(await screen.findByTestId("camera"), "barcodeScanned", {
+    data: grant.link,
+  });
+  expect(await screen.findByText(blocked)).toBeTruthy();
+  expect(screen.queryByLabelText("Terminal code")).toBeNull();
+  expect(screen.queryByLabelText("One-hour agent token")).toBeNull();
+  await press("Scan QR code");
+  await fireEvent(await screen.findByTestId("camera"), "barcodeScanned", {
+    data: receipt,
+  });
+  expect(await screen.findByText("One-off request")).toBeTruthy();
+  expect(authenticateAsync).not.toHaveBeenCalled();
+  expect(sendEnvelope).not.toHaveBeenCalled();
+  expect(returnDecision).not.toHaveBeenCalled();
+});
+
 test("QR grant checks the terminal and biometrics and releases only an encrypted response once", async () => {
   mockGranted = true;
   const p = createGrant(randomBytes, oneOffScope);
