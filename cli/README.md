@@ -1,5 +1,7 @@
 # Passie for the terminal
 
+See [phone-only login selection](../docs/phone-search.md) for the separate lab requester, required empty agent, privacy boundaries and mock tests.
+
 Request a signed approval or refusal for Viewer access to one vault. Start with a QR or link, no pairing required. Offline and optional remote return are available. The approval commands never sign into a provider or issue credentials.
 
 ## Experimental job access

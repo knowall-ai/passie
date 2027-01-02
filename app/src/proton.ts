@@ -10,6 +10,7 @@ interface Provider {
   connect(profile: string): Promise<string>;
   inventory(profile: string): Promise<string>;
   revoke(profile: string, handle: string): Promise<string>;
+  items(profile: string, link: string): Promise<string>;
   discover(profile: string, link: string, code: string): Promise<string>;
   approve(profile: string, link: string, code: string): Promise<string>;
   finish(profile: string, topic: string, delivered: boolean): Promise<string>;
@@ -132,4 +133,10 @@ export async function discover(
   )
     throw Error();
   return body;
+}
+
+export async function grantItems(profile: string, link: string) {
+  await active(profile);
+  // A successful mutation remains committed even if the local profile changes.
+  await result(proton?.items(profile, link));
 }

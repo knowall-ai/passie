@@ -1,3 +1,4 @@
+import { ItemPanel, inspectItems } from "../src/ItemPanel";
 import { DiscoveryPanel } from "../src/DiscoveryPanel";
 import {
   createDiscovery,
@@ -22,10 +23,11 @@ import {
 import { useState } from "react";
 import { GrantPanel } from "../src/GrantPanel";
 import { ProtonPanel } from "../src/ProtonPanel";
-import { issue, type Owner } from "../src/proton";
+import { grantItems, issue, type Owner } from "../src/proton";
 import { sendEnvelope } from "../src/returnDecision";
 
 const mockNative = {
+  items: jest.fn(),
   discover: jest.fn(),
   finish: jest.fn(),
   connect: jest.fn(),
@@ -339,3 +341,70 @@ test("declining discovery discloses no rows and needs no Proton sign-in", async 
   expect(mockNative.connect).not.toHaveBeenCalled();
   expect(mockNative.discover).not.toHaveBeenCalled();
 }, 20000);
+
+function itemLink() {
+  const t = Math.floor(Date.now() / 1000);
+  return [
+    "passie:items/v1",
+    account,
+    randomBytes(16).toString("hex"),
+    t + 240,
+    t + 900,
+    2,
+    "Check_build",
+    "Build~Server",
+    randomBytes(32).toString("hex"),
+  ].join(".");
+}
+test("item requests reject expiry, account mismatch and wildcard search", () => {
+  const link = itemLink();
+  expect(() => inspectItems(link, "studio")).toThrow();
+  expect(() =>
+    inspectItems(link.replace("Build~Server", "x"), account),
+  ).toThrow();
+  expect(() =>
+    inspectItems(link.replace("Build~Server", "*"), account),
+  ).toThrow();
+  jest.advanceTimersByTime(241000);
+  expect(() => inspectItems(link, account)).toThrow();
+});
+test("confirmed provider mutation survives a later profile change", async () => {
+  mockNative.items.mockImplementation(async () => {
+    mockActive = "other";
+    return success;
+  });
+  await expect(grantItems(account, itemLink())).resolves.toBeUndefined();
+});
+test.each(["reject", "changed", "cancel", "allow"])(
+  "item selection stays native on %s",
+  async (mode) => {
+    const link = itemLink(),
+      close = jest.fn();
+    mockNative.items.mockResolvedValue(
+      JSON.stringify({ ok: mode === "allow" }),
+    );
+    await render(
+      <ItemPanel
+        request={inspectItems(link, account)}
+        link={link}
+        owner={{ profile: account, email }}
+        setOwner={jest.fn()}
+        close={close}
+      />,
+    );
+    expect(mockNative.items).not.toHaveBeenCalled();
+    expect(screen.getByText("Build or Server")).toBeTruthy();
+    if (mode === "changed") mockActive = "other";
+    await tap(mode === "reject" ? "Reject" : "Verify agent and search");
+    if (mode === "reject") expect(close).toHaveBeenCalled();
+    if (mode === "reject" || mode === "changed")
+      expect(mockNative.items).not.toHaveBeenCalled();
+    else expect(mockNative.items).toHaveBeenCalledWith(account, link);
+    if (mode === "allow")
+      expect(await screen.findByText(/Proton confirmed/)).toBeTruthy();
+    else if (mode !== "reject")
+      expect(await screen.findByText(/Access uncertain/)).toBeTruthy();
+    expect(sendEnvelope).not.toHaveBeenCalled();
+    expect(mockNative.approve).not.toHaveBeenCalled();
+  },
+);

@@ -8,3 +8,7 @@ version = "=0.10.9"
 version = "=2.0.1"
 [dependencies.regex]
 version = "=1.13.2"
+[dependencies.hkdf]
+version = "=0.12.4"
+[dependencies.hmac]
+version = "=0.12.1"

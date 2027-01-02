@@ -18,7 +18,7 @@ struct Row {
     #[serde(skip_serializing_if = "Option::is_none")]
     username: Option<String>,
 }
-fn displayable(value: &str) -> bool {
+pub(super) fn displayable(value: &str) -> bool {
     static UNSAFE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
         regex::Regex::new(r"[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]").expect("constant Unicode classes")
     });
@@ -77,7 +77,7 @@ impl Discovery {
         Ok(encrypted)
     }
 }
-fn choose<T>(rows: &[T], indices: Vec<u32>) -> Result<Vec<&T>> {
+pub(super) fn choose<T>(rows: &[T], indices: Vec<u32>) -> Result<Vec<&T>> {
     ensure!(!indices.is_empty() && indices.len() <= 25);
     let mut seen = HashSet::new();
     indices
@@ -151,7 +151,7 @@ pub(super) async fn select<C: PassClientContext>(
     pick_rows(req, &rows, email, host)
 }
 
-fn eligible(vault: &ShareId, item_vault: &ShareId, state: &ItemState) -> bool {
+pub(super) fn eligible(vault: &ShareId, item_vault: &ShareId, state: &ItemState) -> bool {
     matches!(state, ItemState::Active) && item_vault == vault
 }
 fn pick_vaults(
@@ -236,6 +236,9 @@ mod tests {
             assert!(options[1].contains("Server café"));
             assert!(!options.iter().any(|v| v.contains("excluded")));
             vec![0, 1]
+        }
+        fn pick_items(&self, _: String, _: Vec<String>, _: u32) -> Vec<u32> {
+            panic!("discovery must never grant access")
         }
         fn consume(&self, _: String, _: i64) -> bool {
             !self.consumed.swap(true, Ordering::SeqCst)

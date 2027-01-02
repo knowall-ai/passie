@@ -13,7 +13,13 @@ This separate lab build tests whether a phone can issue a real, limited agent cr
 5. Only the encrypted response passes from the native issuer to the existing delivery code. The waiting job reads the response through ntfy.sh. No token is returned through chat. The relay can observe traffic metadata. Successful submission does not confirm the job received it or that Proton accepted it.
 6. **Refresh Proton agents** lists the connected account’s agent tokens and expiries, including agents created elsewhere. **Revoke** requires biometric confirmation and requests deletion in Proton. Verify deletion in Proton, especially after a network interruption. Disconnecting the account does not revoke tokens. There is no automatic early revocation on job completion.
 
-### Metadata requests
+## Individual logins on the phone
+
+The separate [login selection flow](../../docs/phone-search.md) uses an existing, dedicated agent with no initial access. It has no reply relay. The native client checks the agent key and expiry, lets the owner choose which vaults to search, and confirms the selected logins with biometrics. After confirmation it checks the vault names and IDs again, refreshes the matching logins and verifies that access is still empty. It checks the agent identity and expiry again after granting, alongside the full access list.
+
+An interrupted item grant may leave partial access. The journal records the agent handle before the first grant. Successful attempts retain a non-pending handle until expiry to prevent reuse. When rollback cannot confirm deletion, the record stays pending for recovery. A transient failure while checking the final inventory can trigger deletion of the dedicated agent. Expiry and access checks are separate snapshots. A later renewal or grant can change the effective permissions. An observer seeing new shares cannot confirm that recovery has completed.
+
+## Metadata requests
 
 A separate [discovery request](../../docs/discovery.md) can ask for vault names, labels or login usernames. The owner selects the rows on the phone and confirms the selection with biometrics. Rust seals the reply before JavaScript receives it. The separate `passie-discovery-v1` replay journal retains the request digest and deadline, with no search terms or selected rows. The offline test harness checks JavaScript and Rust interoperability for these requests.
 

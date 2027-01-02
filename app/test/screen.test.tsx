@@ -605,6 +605,14 @@ test("release builds refuse manual grants from links and scans but still review 
   expect(screen.queryByLabelText("Terminal code")).toBeNull();
   await press("Scan QR code");
   await fireEvent(await screen.findByTestId("camera"), "barcodeScanned", {
+    data: "passie:items/v1.invalid",
+  });
+  expect(
+    await screen.findByText(/Item grants require the Android research build/),
+  ).toBeTruthy();
+  expect(screen.queryByText("Verify agent and search")).toBeNull();
+  await press("Scan QR code");
+  await fireEvent(await screen.findByTestId("camera"), "barcodeScanned", {
     data: receipt,
   });
   expect(await screen.findByText("One-off request")).toBeTruthy();
