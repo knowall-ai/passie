@@ -33,6 +33,8 @@ import { AccessHistory } from "../AccessHistory";
 import { connectedOrigin } from "../bridge";
 import { ProtonPanel } from "../ProtonPanel";
 import { proton, signOut, type Owner } from "../proton";
+import { DiscoveryPanel } from "../DiscoveryPanel";
+import { inspectDiscovery, type DiscoveryRequest } from "@passie/protocol";
 import { GrantPanel } from "../GrantPanel";
 import { inspectGrant, type GrantRequest } from "@passie/protocol";
 import { LivePanel } from "../LivePanel";
@@ -47,6 +49,7 @@ const grantUnavailable =
 
 type Screen =
   | { kind: "home" | "profiles" | "live" | "scan" | "forget" }
+  | { kind: "discover"; link: string; request: DiscoveryRequest }
   | { kind: "grant"; link: string; request: GrantRequest }
   | { kind: "review"; item: Review }
   | {
@@ -115,6 +118,21 @@ export default function Passie() {
     void run(async () => {
       const link = (await input).trim();
       try {
+        if (link.startsWith("passie:discover/")) {
+          if (!proton) {
+            show(
+              { kind: "home" },
+              "Metadata discovery requires the Android research build.",
+            );
+            return;
+          }
+          show({
+            kind: "discover",
+            link,
+            request: inspectDiscovery(link, active.account),
+          });
+          return;
+        }
         if (link.startsWith("passie:grant/")) {
           if (!__DEV__) {
             show({ kind: "home" }, grantUnavailable);
@@ -142,6 +160,7 @@ export default function Passie() {
 
   function isApprovalLink(url: string) {
     return (
+      url.startsWith("passie:discover/") ||
       url.startsWith("passie:grant/") ||
       url.startsWith("passie:once/") ||
       url.startsWith("passie:vault/") ||
@@ -207,6 +226,17 @@ export default function Passie() {
             setProfile(await openProfile());
             close();
           }}
+        />
+      );
+    if (screen.kind === "discover")
+      return (
+        <DiscoveryPanel
+          key={screen.request.topic}
+          owner={owner}
+          setOwner={setOwner}
+          link={screen.link}
+          request={screen.request}
+          close={close}
         />
       );
     if (screen.kind === "grant" && !__DEV__)

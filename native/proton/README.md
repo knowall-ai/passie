@@ -13,6 +13,10 @@ This separate lab build tests whether a phone can issue a real, limited agent cr
 5. Only the encrypted response passes from the native issuer to the existing delivery code. The waiting job reads the response through ntfy.sh. No token is returned through chat. The relay can observe traffic metadata. Successful submission does not confirm the job received it or that Proton accepted it.
 6. **Refresh Proton agents** lists the connected account’s agent tokens and expiries, including agents created elsewhere. **Revoke** requires biometric confirmation and requests deletion in Proton. Verify deletion in Proton, especially after a network interruption. Disconnecting the account does not revoke tokens. There is no automatic early revocation on job completion.
 
+### Metadata requests
+
+A separate [discovery request](../../docs/discovery.md) can ask for vault names, labels or login usernames. The owner selects the rows on the phone and confirms the selection with biometrics. Rust seals the reply before JavaScript receives it. The separate `passie-discovery-v1` replay journal retains the request digest and deadline, with no search terms or selected rows. The offline test harness checks JavaScript and Rust interoperability for these requests.
+
 ## Boundaries and recovery
 
 - The phone becomes a privileged owner client. The system browser sees the login URL and may retain its own session. JavaScript sees profile details, the terminal code, agent labels, expiry, opaque handles and the sealed reply. It must never receive owner session material or a plaintext agent token from the native module.

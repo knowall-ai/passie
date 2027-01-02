@@ -7,3 +7,4 @@ mod in_memory_fs;
 #[cfg(test)] mod token_probe;
 mod issuer;
 mod phone;
+mod discovery;

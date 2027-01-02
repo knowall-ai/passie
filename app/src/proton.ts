@@ -1,11 +1,16 @@
 import { requireOptionalNativeModule } from "expo";
 import { profiles } from "./profiles";
-import { inspectGrant, matchesGrantCode } from "@passie/protocol";
+import {
+  inspectDiscovery,
+  inspectGrant,
+  matchesGrantCode,
+} from "@passie/protocol";
 
 interface Provider {
   connect(profile: string): Promise<string>;
   inventory(profile: string): Promise<string>;
   revoke(profile: string, handle: string): Promise<string>;
+  discover(profile: string, link: string, code: string): Promise<string>;
   approve(profile: string, link: string, code: string): Promise<string>;
   finish(profile: string, topic: string, delivered: boolean): Promise<string>;
   disconnect(): Promise<string>;
@@ -106,4 +111,25 @@ export async function finish(
   delivered: boolean,
 ) {
   await result(proton?.finish(profile, topic, delivered));
+}
+
+export async function discover(
+  profile: string,
+  link: string,
+  code: string,
+): Promise<string> {
+  await active(profile);
+  const request = inspectDiscovery(link, profile);
+  if (!matchesGrantCode(request, code)) throw Error();
+  const { topic, body } = await result(proton?.discover(profile, link, code));
+  await active(profile);
+  if (
+    topic !== inspectDiscovery(link, profile).topic ||
+    typeof body !== "string" ||
+    !/^[A-Za-z0-9_-]{43}\.[A-Za-z0-9_-]{32}\.[A-Za-z0-9_-]{100,2800}$/.test(
+      body,
+    )
+  )
+    throw Error();
+  return body;
 }

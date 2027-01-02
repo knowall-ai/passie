@@ -57,3 +57,7 @@ The paired demo uses local named profiles. A signed request binds the selected p
 ## Isolated Android issuer experiment
 
 The [optional lab module](native/proton/README.md) adds a privileged, in-memory Proton owner session on the phone. This changes the trust boundary. A compromised mobile process could access the owner's vaults. Keep this module out of release builds and use only synthetic fixtures. Reject ambiguous vaults, partial provider results and failed biometric checks. Verify and revoke unexpected tokens directly in Proton after any interruption. Browser and remote sessions can survive local logout or process death.
+
+## One-time discovery
+
+[Discovery](docs/discovery.md) discloses user-selected names to the waiting job. Treat titles and usernames as sensitive, untrusted input. A job can retain these values. Keep request terms generic since signed links are readable. The phone retrieves items under an owner session for local filtering. Never serialise item objects, resolve custom fields by name, substitute email for username or use a Viewer token for discovery. A valid discovery result grants no permissions.

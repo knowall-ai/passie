@@ -11,10 +11,19 @@ use sha2::{Digest, Sha512};
 use zeroize::Zeroizing;
 
 pub(super) struct Request {
+    pub vault: String,
+    channel: Channel,
+}
+impl std::ops::Deref for Request {
+    type Target = Channel;
+    fn deref(&self) -> &Channel {
+        &self.channel
+    }
+}
+pub(super) struct Channel {
     pub topic: String,
     pub deadline: i64,
     pub agent: String,
-    pub vault: String,
     pub purpose: String,
     key: [u8; 32],
     challenge: Zeroizing<String>,
@@ -72,6 +81,40 @@ impl Request {
         else {
             anyhow::bail!("wrong scope")
         };
+        Ok(Self {
+            vault: label(vault, false)?,
+            channel: Channel::verify(
+                link,
+                profile,
+                challenge,
+                now,
+                [account, sender, dest, id, until, agent, purpose, sig],
+            )?,
+        })
+    }
+    pub fn seal(&self, token: &str) -> Result<String> {
+        let (part, key) = token
+            .split_once("::")
+            .ok_or_else(|| anyhow::anyhow!("missing key"))?;
+        ensure!(
+            token.len() <= 1800 && part.starts_with("pst_") && part.len() >= 14 && key.len() >= 10
+        );
+        ensure!([part, key].iter().all(|s| {
+            s.bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"+_=/-".contains(&b))
+        }));
+        self.channel.encrypt(token)
+    }
+}
+
+impl Channel {
+    fn verify(
+        link: &str,
+        profile: &str,
+        challenge: Zeroizing<String>,
+        now: i64,
+        [account, sender, dest, id, until, agent, purpose, sig]: [&str; 8],
+    ) -> Result<Self> {
         ensure!(
             account == profile
                 && account.len() <= 32
@@ -109,21 +152,10 @@ impl Request {
             key: bytes(dest)?,
             challenge,
             agent: label(agent, false)?,
-            vault: label(vault, false)?,
             purpose: label(purpose, true)?,
         })
     }
-    pub fn seal(&self, token: &str) -> Result<String> {
-        let (part, key) = token
-            .split_once("::")
-            .ok_or_else(|| anyhow::anyhow!("missing key"))?;
-        ensure!(
-            token.len() <= 1800 && part.starts_with("pst_") && part.len() >= 14 && key.len() >= 10
-        );
-        ensure!([part, key].iter().all(|s| {
-            s.bytes()
-                .all(|b| b.is_ascii_alphanumeric() || b"+_=/-".contains(&b))
-        }));
+    pub(super) fn encrypt(&self, token: &str) -> Result<String> {
         let sender = SecretKey::generate(&mut OsRng);
         ensure!(x25519_dalek::x25519(sender.to_bytes(), self.key) != [0; 32]);
         let channel = SalsaBox::new(&PublicKey::from(self.key), &sender);
@@ -138,5 +170,65 @@ impl Request {
             B64.encode(nonce),
             B64.encode(encrypted)
         ))
+    }
+}
+
+pub(super) struct Discovery {
+    pub channel: Channel,
+    pub mode: String,
+    pub terms: Vec<String>,
+}
+impl Discovery {
+    pub fn read(link: &str, profile: &str, code: String, now: i64) -> Result<Self> {
+        ensure!(link.len() <= 1024 && link.is_ascii() && code.len() == 22);
+        let fields: Vec<_> = link
+            .strip_prefix("passie:discover/v1.")
+            .ok_or_else(|| anyhow::anyhow!("wrong protocol"))?
+            .split('.')
+            .collect();
+        let [
+            account,
+            sender,
+            dest,
+            id,
+            until,
+            mode,
+            agent,
+            purpose,
+            terms,
+            sig,
+        ] = fields[..]
+        else {
+            anyhow::bail!("invalid request")
+        };
+        ensure!(matches!(mode, "vaults" | "labels" | "usernames"));
+        let channel = Channel::verify(
+            link,
+            profile,
+            Zeroizing::new(code),
+            now,
+            [account, sender, dest, id, until, agent, purpose, sig],
+        )?;
+        let query = String::from_utf8(B64.decode(terms)?)?;
+        let terms: Vec<_> = if query.is_empty() {
+            Vec::new()
+        } else {
+            query.split('|').map(str::to_ascii_lowercase).collect()
+        };
+        ensure!(terms.len() <= 5);
+        for t in &terms {
+            ensure!(
+                t.len() <= 32
+                    && t.trim() == t
+                    && t.as_bytes().first().is_some_and(u8::is_ascii_alphanumeric)
+                    && t.bytes()
+                        .all(|c| c.is_ascii_alphanumeric() || b"_. -".contains(&c))
+            );
+        }
+        Ok(Self {
+            channel,
+            mode: mode.into(),
+            terms,
+        })
     }
 }

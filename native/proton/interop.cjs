@@ -1,5 +1,7 @@
 // Exercise the exact requester used by the CLI without sending anything.
 const {
+  createDiscovery,
+  openDiscovery,
   createGrant,
   openGrant,
 } = require("../../cli/node_modules/@passie/protocol");
@@ -25,12 +27,44 @@ try {
   fs.writeFileSync(temp + "/request", pending.link + "\n" + pending.challenge, {
     mode: 0o600,
   });
+  const discoveries = ["vaults", "labels", "usernames"].map((mode) => {
+    const job = createDiscovery(
+      randomBytes,
+      {
+        agent: "Fixture",
+        purpose: "Check selection",
+        mode,
+        terms: mode === "vaults" ? ["Studio"] : ["build", "server"],
+      },
+      "studio",
+    );
+    fs.writeFileSync(temp + "/" + mode, job.link + "\n" + job.challenge, {
+      mode: 0o600,
+    });
+    return { mode, job };
+  });
   const tests = spawnSync(
     process.argv[2],
     ["passie::", "personal_access_token::", "--test-threads=1"],
     { env: { ...process.env, TEST_JOB: temp }, stdio: "inherit" },
   );
   assert.equal(tests.status, 0);
+  for (const { mode, job } of discoveries) {
+    const encrypted = fs.readFileSync(temp + "/" + mode + ".response", "utf8");
+    const expected =
+      mode === "vaults"
+        ? [{ vault: "Studio" }]
+        : ["Build", "Server café"].map((label) => ({
+            vault: "Studio",
+            label,
+            ...(mode === "usernames" ? { username: "fixture-user" } : {}),
+          }));
+    assert.deepEqual(openDiscovery(job, "studio", encrypted), expected);
+    assert.throws(() => openDiscovery(job, "studio", encrypted));
+  }
+  console.log(
+    "All three discovery responses verified, with only approved fields",
+  );
   const envelope = fs.readFileSync(temp + "/result", "utf8");
   assert(!envelope.includes("pst_"));
   const result = openGrant(pending, "studio", envelope);

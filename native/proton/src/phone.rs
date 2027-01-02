@@ -17,6 +17,8 @@ use std::{sync::Arc, time::Duration};
 pub trait PhonePlatform: Send + Sync {
     fn open_login(&self, url: String) -> bool;
     fn confirm(&self, description: String) -> bool;
+    fn pick(&self, title: String, options: Vec<String>) -> Vec<u32>;
+    fn consume(&self, topic: String, expiry: i64) -> bool;
     fn reserve(&self, topic: String, expiry: i64) -> bool;
     fn created(&self, topic: String, id: String) -> bool;
     fn removed(&self, topic: String);
@@ -113,6 +115,22 @@ impl PhoneOwner {
             Ok(json!({"ok":true,"agents":items}))
         }))
     }
+    pub fn discover(&self, link: String, code: String) -> String {
+        output(self.runtime.block_on(async {
+            let request = super::wire::Discovery::read(&link, &self.profile, code, now())?;
+            let session = self.session.lock();
+            ensure!(session.authenticated());
+            let owner = session.owner.as_ref().unwrap();
+            let user = super::discovery::fetch(
+                request.channel.deadline,
+                owner.get_user_info_user(),
+            ).await??;
+            ensure!(session.expected_user.as_ref() == Some(&user.id));
+            let body = super::discovery::select(owner, &request, &user.email, self.host.0.as_ref())
+                .await?;
+            Ok(json!({"ok":true,"topic":request.channel.topic,"body":body}))
+        }))
+    }
     pub fn approve(&self, link: String, code: String) -> String {
         output(self.runtime.block_on(async {
             let req = Request::read(&link, &self.profile, code, now())?;
@@ -127,7 +145,7 @@ impl PhoneOwner {
                 user.email, req.vault, req.agent, req.purpose
             )));
             let envelope = issue(owner, &req, &vault, self.host.as_ref()).await?;
-            Ok(json!({"ok":true,"topic":req.topic,"body":envelope}))
+            Ok(json!({"ok":true,"topic":&req.topic,"body":envelope}))
         }))
     }
     pub fn revoke(&self, reference: String) -> String {
