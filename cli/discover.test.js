@@ -86,6 +86,36 @@ test("discovery rejects unrequested fields, control characters, credentials and 
     [base],
   );
 });
+test("replies must match the requested field and the phone's byte limit", () => {
+  for (const [mode, invalid, valid] of [
+    ["vaults", { vault: "Other" }, { vault: "BUILD" }],
+    [
+      "labels",
+      { vault: "Build", label: "Other" },
+      { vault: "Example", label: "server 1" },
+    ],
+    [
+      "usernames",
+      { vault: "Example", label: "Other", username: "Build" },
+      { vault: "Example", label: "Server", username: "user" },
+    ],
+  ]) {
+    const p = createDiscovery(randomBytes, { ...scope, mode }, profile);
+    for (const row of [
+      invalid,
+      { ...valid, vault: "Build" + "é".repeat(88) },
+    ]) {
+      assert.throws(() =>
+        openDiscovery(p, profile, respond(p.link, p.challenge, [row])),
+      );
+    }
+    assert.deepEqual(
+      openDiscovery(p, profile, respond(p.link, p.challenge, [valid])),
+      [valid],
+    );
+  }
+});
+
 test("vault-only results cannot include item labels or usernames", () => {
   const p = createDiscovery(
     randomBytes,
