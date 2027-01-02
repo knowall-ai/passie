@@ -598,6 +598,8 @@ function openDiscovery(pending, account, response) {
     const rows = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
     check(Array.isArray(rows) && rows.length > 0 && rows.length <= 25);
     const encoder = new TextEncoder();
+    const fold = text => text.replace(/[A-Z]/g, c => c.toLowerCase());
+    const terms = request.terms.map(fold);
     for (const row of rows) {
       check(row && typeof row === "object" && !Array.isArray(row));
       const allowed = ["vault"];
@@ -609,8 +611,8 @@ function openDiscovery(pending, account, response) {
       // Match the native picker's ASCII-only case folding. Usernames and
       // vault names cannot make an unrelated login title match the request.
       const target = request.mode === "vaults" ? row.vault : row.label;
-      const lowered = target.replace(/[A-Z]/g, c => c.toLowerCase());
-      check(!request.terms.length || request.terms.some(t => lowered.includes(t.toLowerCase())));
+      const lowered = fold(target);
+      check(!terms.length || terms.some(t => lowered.includes(t)));
     }
     return rows;
   });

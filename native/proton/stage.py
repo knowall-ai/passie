@@ -63,6 +63,6 @@ source=(pat/"list_access.rs").read_text()
 fixture=source[source.index("        // Prepare vault content"):source.index("        let list_access_handled")]
 fixture=fixture.replace("        // Mock share key endpoint","""        for _ in 0..3 {
         let encrypted_share_key_b64=encrypted_share_key_b64.clone();
-        let encrypted_vault_content_b64=encrypted_vault_content_b64.clone();""")+"\n}\n"
+        let encrypted_vault_content_b64=encrypted_vault_content_b64.clone();""")+"\nif matches!(reply, Reply::Disappeared) { break; }\n}\n"
 replace(dst/"cycle.rs","// SHARE_FIXTURE",fixture)
 append(dst/"auth_probe.rs",(dst/"cycle.rs").read_text())

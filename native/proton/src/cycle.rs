@@ -34,8 +34,14 @@ async fn refuse_partial_grants_and_delete(server: muon_test::Server) {
     job(server, Reply::Partial).await;
 }
 
+#[muon_test::test]
+async fn refuse_vault_removed_during_approval(server: muon_test::Server) {
+    job(server, Reply::Disappeared).await;
+}
+
 #[derive(Clone, Copy)]
 enum Reply {
+    Disappeared,
     Viewer,
     Editor,
     OtherVault,
@@ -108,6 +114,16 @@ async fn job(server: muon_test::Server, reply: Reply) {
     let log = Log(Cell::new(0));
     // SHARE_FIXTURE
     let vault = issuer::resolve(client, &req.vault).await.unwrap();
+    if matches!(reply, Reply::Disappeared) {
+        let refreshed = api.handler_with_method(Method::GET, "/pass/v1/share", |_| {
+            success(GetSharesResponse { shares: vec![] })
+        });
+        assert!(issuer::issue(client, &req, &vault, &log).await.is_err());
+        assert_hit!(refreshed);
+        assert_eq!(log.0.get(), 0);
+        profile.disconnect().await;
+        return;
+    }
     let stale = crate::domain::ShareId::new("replaced_share".into());
     assert!(issuer::issue(client, &req, &stale, &log).await.is_err());
     assert_eq!(log.0.get(), 0);

@@ -126,6 +126,8 @@ test("isolated login, exact share, item permission, local job then logout withou
         args[0] === "login" ? token : undefined,
       );
       assert.equal(env.PROTON_PASS_SESSION_DIR, dir);
+      assert.equal(env.PROTON_PASS_DISABLE_TELEMETRY, "1");
+      assert.equal(env.PROTON_PASS_NO_UPDATE_CHECK, "1");
       assert.notEqual(dir, process.env.HOME);
       if (args[0] === "info") return JSON.stringify(info);
       if (args[0] === "share") {
@@ -150,6 +152,34 @@ test("isolated login, exact share, item permission, local job then logout withou
     "logout",
   ]);
   assert(!existsSync(dir));
+});
+
+test("refuses unexpected session, share or listing shapes before execution", async () => {
+  for (const override of [
+    { info: { ...info, id: "owner" } },
+    { info: { id: "N/A" } },
+    { info: { ...info, personal_access_token_name: 1 } },
+    { share: { shares: [{ ...viewer, other: "new field" }] } },
+    { item: [] },
+  ]) {
+    const responses = {
+      info,
+      share: { shares: [viewer] },
+      item: { items: [] },
+      ...override,
+    };
+    let started = false;
+    await assert.rejects(
+      runGrant(
+        job,
+        async ([command]) => JSON.stringify(responses[command]),
+        async () => {
+          started = true;
+        },
+      ),
+    );
+    assert.equal(started, false);
+  }
 });
 
 test("wrong vault, extra grants, permission failures, cancellation and failed jobs clean up", async () => {
